@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f2ee">
+    <title>Livro em destaque - Poefo Library</title>
+    <link rel="icon" href="../Poefo_library/images/Logo_Poefo.png" type="image/png">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body data-admin-page="featured">
+    <header class="site-header">
+        <a class="brand" href="controll.html"><img src="../Poefo_library/images/Logo_Poefo.png" alt="Logo Poefo Library"><span>Poefo Library</span></a>
+        <div class="session-actions" id="admin-session" hidden><span id="admin-session-email"></span><button id="admin-logout" class="text-button" type="button">Sair</button></div>
+    </header>
+    <section id="admin-auth-gate" class="auth-card" aria-labelledby="admin-auth-title">
+        <span class="eyebrow">Área restrita</span><h1 id="admin-auth-title">Acesso administrativo</h1>
+        <p>Entre com a conta autorizada para abrir o painel.</p>
+        <form id="admin-login-form">
+            <div class="field"><label for="admin-email">E-mail ou nome de usuário</label><input id="admin-email" type="text" autocomplete="username" required></div>
+            <div class="field"><label for="admin-password">Senha</label><input id="admin-password" type="password" autocomplete="current-password" required></div>
+            <div class="form-actions"><button class="primary-button" type="submit">Entrar</button><button id="admin-google-login" class="secondary-button" type="button">Continuar com Google</button></div>
+        </form>
+        <p id="admin-auth-feedback" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+    <main id="app" class="page-wrap" hidden>
+        <div class="page-heading"><span class="eyebrow">Página inicial</span><h1>Livro em destaque</h1><p>Selecione um dos livros publicados para aparecer como destaque na página inicial.</p></div>
+        <nav class="admin-nav" aria-label="Navegação do painel">
+            <a href="controll.html">Visão geral</a><a href="books.html">Livros</a><a href="data.html">Importar e exportar</a><a href="featured.html" aria-current="page">Destaque</a><a href="users.html">Usuários</a>
+        </nav>
+        <p id="feedback-message" class="feedback hidden" role="status" aria-live="polite"></p>
+        <section class="panel" aria-labelledby="featured-title">
+            <h2 id="featured-title" class="panel-heading">Escolher livro</h2>
+            <p class="panel-description">A lista é carregada a partir do catálogo publicado no Storage.</p>
+            <div class="field">
+                <label for="featured-book-select">Livro publicado</label>
+                <select id="featured-book-select"><option value="">Carregando livros...</option></select>
+            </div>
+            <div class="form-actions"><button id="save-featured-book-button" class="primary-button" type="button" disabled>Definir livro em destaque</button></div>
+            <p id="featured-book-status" class="status-text" aria-live="polite"></p>
+        </section>
+    </main>
+    <script type="module" src="admin.js"></script>
+</body>
+</html>

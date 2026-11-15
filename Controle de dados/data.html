@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f2ee">
+    <title>Importar e exportar - Poefo Library</title>
+    <link rel="icon" href="../Poefo_library/images/Logo_Poefo.png" type="image/png">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body data-admin-page="data">
+    <header class="site-header">
+        <a class="brand" href="controll.html"><img src="../Poefo_library/images/Logo_Poefo.png" alt="Logo Poefo Library"><span>Poefo Library</span></a>
+        <div class="session-actions" id="admin-session" hidden><span id="admin-session-email"></span><button id="admin-logout" class="text-button" type="button">Sair</button></div>
+    </header>
+    <section id="admin-auth-gate" class="auth-card" aria-labelledby="admin-auth-title">
+        <span class="eyebrow">Área restrita</span><h1 id="admin-auth-title">Acesso administrativo</h1>
+        <p>Entre com a conta autorizada para abrir o painel.</p>
+        <form id="admin-login-form">
+            <div class="field"><label for="admin-email">E-mail ou nome de usuário</label><input id="admin-email" type="text" autocomplete="username" required></div>
+            <div class="field"><label for="admin-password">Senha</label><input id="admin-password" type="password" autocomplete="current-password" required></div>
+            <div class="form-actions"><button class="primary-button" type="submit">Entrar</button><button id="admin-google-login" class="secondary-button" type="button">Continuar com Google</button></div>
+        </form>
+        <p id="admin-auth-feedback" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+    <main id="app" class="page-wrap" hidden>
+        <div class="page-heading"><span class="eyebrow">Gerenciamento de dados</span><h1>Importar e exportar</h1><p>Faça cópias dos livros enviados, importe uma lista JSON ou publique novamente o arquivo do catálogo.</p></div>
+        <nav class="admin-nav" aria-label="Navegação do painel">
+            <a href="controll.html">Visão geral</a><a href="books.html">Livros</a><a href="data.html" aria-current="page">Importar e exportar</a><a href="featured.html">Destaque</a><a href="users.html">Usuários</a>
+        </nav>
+        <p id="feedback-message" class="feedback hidden" role="status" aria-live="polite"></p>
+        <section class="panel" aria-labelledby="data-actions-title">
+            <h2 id="data-actions-title" class="panel-heading">Ações de dados</h2>
+            <p class="panel-description">A importação substitui todos os livros atuais no Firestore e pede confirmação antes de continuar.</p>
+            <div class="data-actions">
+                <button id="export-json-button" class="primary-button" type="button">Exportar JSON do Firestore</button>
+                <button id="upload-list-to-storage-button" class="danger-button" type="button">Publicar lista no Storage (livros.json)</button>
+                <label for="import-file" class="secondary-button">Importar JSON para o Firestore (sobrescreve)</label>
+                <input type="file" id="import-file" accept=".json,application/json" hidden>
+                <button id="show-json-button" class="secondary-button wide" type="button">Mostrar JSON completo dos uploads</button>
+            </div>
+            <div id="firestore-json-output" class="hidden"><pre class="json-output"></pre></div>
+        </section>
+    </main>
+    <script type="module" src="admin.js"></script>
+</body>
+</html>

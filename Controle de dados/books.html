@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f2ee">
+    <title>Livros - Poefo Library</title>
+    <link rel="icon" href="../Poefo_library/images/Logo_Poefo.png" type="image/png">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body data-admin-page="books">
+    <header class="site-header">
+        <a class="brand" href="controll.html"><img src="../Poefo_library/images/Logo_Poefo.png" alt="Logo Poefo Library"><span>Poefo Library</span></a>
+        <div class="session-actions" id="admin-session" hidden><span id="admin-session-email"></span><button id="admin-logout" class="text-button" type="button">Sair</button></div>
+    </header>
+    <section id="admin-auth-gate" class="auth-card" aria-labelledby="admin-auth-title">
+        <span class="eyebrow">Área restrita</span><h1 id="admin-auth-title">Acesso administrativo</h1>
+        <p>Entre com a conta autorizada para abrir o painel.</p>
+        <form id="admin-login-form">
+            <div class="field"><label for="admin-email">E-mail ou nome de usuário</label><input id="admin-email" type="text" autocomplete="username" required></div>
+            <div class="field"><label for="admin-password">Senha</label><input id="admin-password" type="password" autocomplete="current-password" required></div>
+            <div class="form-actions"><button class="primary-button" type="submit">Entrar</button><button id="admin-google-login" class="secondary-button" type="button">Continuar com Google</button></div>
+        </form>
+        <p id="admin-auth-feedback" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+    <main id="app" class="page-wrap" hidden>
+        <div class="page-heading"><span class="eyebrow">Catálogo</span><h1>Livros</h1><p>Cadastre títulos novos ou mantenha os livros enviados ao Firestore atualizados.</p></div>
+        <nav class="admin-nav" aria-label="Navegação do painel">
+            <a href="controll.html">Visão geral</a><a href="books.html" aria-current="page">Livros</a><a href="data.html">Importar e exportar</a><a href="featured.html">Destaque</a><a href="users.html">Usuários</a>
+        </nav>
+        <p id="feedback-message" class="feedback hidden" role="status" aria-live="polite"></p>
+        <section id="upload-form-card" class="panel" aria-labelledby="form-title">
+            <h2 id="form-title" class="panel-heading">Cadastrar novo livro</h2>
+            <p class="panel-description">Preencha as informações e envie a capa e o conteúdo ou um link de acesso.</p>
+            <input type="hidden" id="edit-book-id" value="">
+            <form id="book-form" class="form-stack">
+                <div class="form-grid">
+                    <div class="field"><label for="titulo">Título</label><input type="text" id="titulo" required></div>
+                    <div class="field"><label for="autor">Autor</label><input type="text" id="autor" required></div>
+                </div>
+                <div class="field"><label for="sinopse">Sinopse</label><textarea id="sinopse" required></textarea></div>
+                <div class="form-grid">
+                    <div class="field"><label for="genero">Gênero</label><input type="text" id="genero" value="Ficção" required></div>
+                    <div class="field"><label for="classificacao">Classificação (idade)</label><input type="number" id="classificacao" value="16" required></div>
+                    <div class="field"><label for="likes">Likes</label><input type="number" id="likes" value="0" required></div>
+                    <div class="field"><label for="capa_file">Arquivo da capa (imagem)</label><input type="file" id="capa_file" accept="image/*"><p id="capa-status" class="field-note hidden">Deixe vazio para manter a capa atual.</p></div>
+                </div>
+                <div class="panel" id="file-inputs-container">
+                    <h3 class="panel-heading">Acesso ao conteúdo</h3>
+                    <div class="form-grid">
+                        <div class="field"><label for="acesso_link">Link direto (URL)</label><input type="url" id="acesso_link" placeholder="https://dominio.com/livro.pdf"></div>
+                        <div class="field"><label for="acesso_file">Upload de arquivo (PDF, ebook etc.)</label><input type="file" id="acesso_file"><p id="acesso-status" class="field-note hidden">Deixe vazio para manter o link/arquivo atual.</p></div>
+                    </div>
+                    <p class="field-note">Para cadastrar, escolha o link direto ou envie um arquivo.</p>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="submit-button" class="primary-button">Adicionar livro</button>
+                    <button type="button" id="cancel-edit-button" class="secondary-button hidden">Cancelar</button>
+                </div>
+            </form>
+        </section>
+        <section id="result-area" class="panel hidden" aria-labelledby="result-title">
+            <h2 id="result-title" class="panel-heading">Último envio concluído</h2>
+            <p class="status-text">ID numérico gerado: <strong id="uploaded-numeric-id"></strong></p>
+            <p class="status-text">Capa: <span id="uploaded-cover-filename"></span></p>
+            <h3 class="panel-heading">JSON salvo no Firestore</h3>
+            <pre id="saved-json" class="saved-json"></pre>
+        </section>
+        <section class="panel" aria-labelledby="books-list-title">
+            <h2 id="books-list-title" class="panel-heading">Livros cadastrados</h2>
+            <p class="panel-description">Os livros estáticos e os enviados ao Firestore aparecem nesta lista.</p>
+            <div id="book-list" class="book-list"><p id="loading-status" class="status-text">Carregando livros...</p></div>
+        </section>
+    </main>
+    <script type="module" src="admin.js"></script>
+</body>
+</html>
