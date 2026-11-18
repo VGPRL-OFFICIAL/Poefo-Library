@@ -19,7 +19,7 @@ function initDOMElements() {
 }
 
 // --- CONFIGURAÇÃO DOS CARDS DE REDIRECIONAMENTO POR CATEGORIA ---
-// Eu edito esta lista para alterar os textos e as imagens entre categorias.
+//  esta lista para alterar os textos e as imagens entre categorias.
 const REDIRECT_CARDS_DATA = {
     // Card Padrão da página de Games para a Primeira Categoria
     0: {
@@ -28,25 +28,26 @@ const REDIRECT_CARDS_DATA = {
         desc: "Complete desafios literários, acumule pontos e veja sua evolução continuar salva no perfil.",
         btnText: "Abrir games",
         btnUrl: "/jogos",
-        image: "../images/banner-games.svg"
+        
     },
-    // Estrutura do 2º Campo de Redirecionamento (Basta alterar os dados abaixo)
+    // Estrutura do 2º Campo de Redirecionamento 
     1: {
         tag: "COMUNIDADE",
         title: "Participe das discussões no Feed",
         desc: "Veja o que outros leitores estão comentando e compartilhe suas opiniões.",
         btnText: "Ver Feed",
         btnUrl: "/feed",
-        image: "../images/banner-feed.svg"
+        
     },
-    // Estrutura do 3º Campo de Redirecionamento (Basta alterar os dados abaixo)
+    // Estrutura do 3º Campo de Redirecionamento 
     2: {
         tag: "PUBLICAÇÃO",
         title: "Escreva e publique seu próprio livro",
         desc: "Utilize nosso editor completo para criar novas histórias e compartilhar com a comunidade.",
         btnText: "Criar agora",
         btnUrl: "/criar",
-        image: "../images/banner-criacao.svg"
+        // image: "../images/banner-criacao.svg" habilitar imagens de banner
+        
     }
 };
 
@@ -195,11 +196,11 @@ function renderContinueReading(book, progress = null) {
                 <span>${progressLabel}</span>
             </div>
         </div>
-        <button class="btn-resume" onclick="openBook('${encodeURIComponent(JSON.stringify(book))}')">RESUME</button>
+        <button class="btn-resume" onclick="openBook('${encodeURIComponent(JSON.stringify(book))}')">Continue</button>
     `;
 }
 
-// --- RENDERIZAR CATEGORIAS E CAMPOS DE REDIRECIONAMENTO ---
+// --- RENDERIZA Livros e categorias DE REDIRECIONAMENTO ---
 function renderGenreSections(genres) {
     if(!genreSectionsContainer) return;
 
@@ -215,7 +216,9 @@ function renderGenreSections(genres) {
             desc: "Descubra novos títulos, avalie histórias e interaja com os autores.",
             btnText: "Ver categoria",
             btnUrl: "#",
-            image: "../images/banner-criacao.svg"
+            
+
+           
         };
 
         return `
@@ -231,7 +234,7 @@ function renderGenreSections(genres) {
                     `).join('')}
                 </div>
 
-                <!-- CAMPO DE REDIRECIONAMENTO DE CONTEÚDO INTERCALADO -->
+                <!-- CAMPO DE REDIRECIONAMENTO DE CONTEÚDO CARDS INTERCALADOS-->
                 <div class="promo-redirect-card" style="--promo-cover: url('${latestBook.link_capa}'); --promo-image: url('${redirectData.image}')">
                     <div class="promo-redirect-content">
                         <span class="hero-tag" style="color: #bfdbfe;">${redirectData.tag}</span>

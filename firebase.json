@@ -48,6 +48,7 @@
         { "source": "/jogos/memoria-literaria", "destination": "/games/memoria-literaria.html" },
         { "source": "/jogos/ordem-do-enredo", "destination": "/games/ordem-do-enredo.html" },
         { "source": "/jogos/quiz-literario", "destination": "/games/quiz-literario.html" },
+        { "source": "/jogos/book-nook", "destination": "/games/construtor-book-nook.html" },
         { "source": "/jogos/versos", "destination": "/games/versos.html" }
       ],
       "ignore": [
@@ -104,6 +105,7 @@
         { "source": "/jogos/memoria-literaria", "destination": "/games/memoria-literaria.html" },
         { "source": "/jogos/ordem-do-enredo", "destination": "/games/ordem-do-enredo.html" },
         { "source": "/jogos/quiz-literario", "destination": "/games/quiz-literario.html" },
+        { "source": "/jogos/book-nook", "destination": "/games/construtor-book-nook.html" },
         { "source": "/jogos/versos", "destination": "/games/versos.html" }
       ],
       "ignore": [

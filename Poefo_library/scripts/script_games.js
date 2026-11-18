@@ -145,3 +145,205 @@ document.addEventListener('DOMContentLoaded', () => {
     // 5. Configuração do botão de fechar modal
     document.querySelector('.close-modal-button').addEventListener('click', showMenu);
 });
+
+
+
+  document.addEventListener('DOMContentLoaded', async () => {
+            const scoreEl = document.getElementById('games-menu-score');
+            const rankingEl = document.getElementById('games-menu-ranking');
+            const medalEl = document.getElementById('games-menu-medal');
+            const shareScoreButton = document.getElementById('share-score-btn');
+            const challengeButton = document.getElementById('challenge-btn');
+            const avatarEl = document.getElementById('games-user-avatar');
+
+            const storedAvatar = sessionStorage.getItem('currentUserPic') || localStorage.getItem('currentUserPic');
+            if (avatarEl && storedAvatar) avatarEl.src = storedAvatar;
+
+            const userId = sessionStorage.getItem('currentUserId') || localStorage.getItem('currentUserId');
+            if (avatarEl && userId && window.POEFO_FIREBASE_CONFIG?.apiKey && typeof firebase !== 'undefined') {
+                try {
+                    if (!firebase.apps.length) firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+                    const profileSnapshot = await firebase.database().ref(`usuarios/${userId}`).once('value');
+                    const profile = profileSnapshot.val() || {};
+                    const profilePhoto = profile.foto_perfil;
+                    if (profilePhoto) {
+                        avatarEl.src = profilePhoto;
+                        sessionStorage.setItem('currentUserPic', profilePhoto);
+                        localStorage.setItem('currentUserPic', profilePhoto);
+                    }
+                } catch (error) {
+                    console.warn('Não foi possível carregar a foto do perfil nos Games:', error);
+                }
+            }
+
+            let summary = null;
+            try {
+                summary = await loadUserProgressSummary();
+            } catch (error) {
+                console.warn('Falha ao carregar progresso do usuário:', error);
+            }
+
+            const progress = summary || await loadUserProgressFallback();
+            const totalScore = progress?.totalScore || 0;
+            const medal = getScoreMedal(totalScore);
+
+            if (scoreEl) scoreEl.textContent = `${totalScore} pontos`;
+            if (rankingEl) rankingEl.textContent = `Ranking: ${medal.label}`;
+            if (medalEl) medalEl.textContent = `${medal.emoji} ${medal.label}`;
+            const nextMedalScore = totalScore < 500 ? 500 : totalScore < 1500 ? 1500 : 3000;
+            const previousMedalScore = totalScore < 500 ? 0 : totalScore < 1500 ? 500 : 1500;
+            const progressPercent = Math.min(100, Math.round(((totalScore - previousMedalScore) / (nextMedalScore - previousMedalScore)) * 100));
+            document.getElementById('games-score-progress')?.style.setProperty('width', `${Math.max(0, progressPercent)}%`);
+            document.getElementById('games-score-level')?.replaceChildren(document.createTextNode(String(Math.floor(totalScore / 250) + 1)));
+            document.getElementById('games-score-next')?.replaceChildren(document.createTextNode(totalScore >= 1500 ? 'Lenda' : `${nextMedalScore} pts`));
+
+            shareScoreButton?.addEventListener('click', () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 1200;
+                canvas.height = 1500;
+                const context = canvas.getContext('2d');
+                const userName = sessionStorage.getItem('currentUserName') || 'Leitor Poefo';
+                const safeName = userName.length > 22 ? `${userName.slice(0, 22)}...` : userName;
+
+                context.fillStyle = '#f6f0df';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.fillStyle = '#183642';
+                context.fillRect(72, 72, 1056, 1356);
+                context.strokeStyle = '#bef264';
+                context.lineWidth = 3;
+                context.strokeRect(102, 102, 996, 1296);
+                context.beginPath();
+                context.arc(1000, 150, 230, 0, Math.PI * 2);
+                context.strokeStyle = 'rgba(254, 243, 199, 0.25)';
+                context.stroke();
+                context.fillStyle = '#bef264';
+                context.font = '800 30px Arial';
+                context.letterSpacing = '5px';
+                context.fillText('POEFO  /  ARENA LITERARIA', 150, 190);
+                context.fillStyle = '#fef3c7';
+                context.font = '700 92px Georgia';
+                context.fillText('Meu score', 150, 390);
+                context.fillText('entrou no jogo.', 150, 490);
+                context.fillStyle = '#facc15';
+                context.font = '800 210px Arial';
+                context.fillText(String(totalScore), 145, 800);
+                context.fillStyle = '#fef3c7';
+                context.font = '700 38px Arial';
+                context.fillText('PONTOS', 155, 865);
+                context.fillStyle = '#bef264';
+                context.font = '700 46px Arial';
+                context.fillText(`${medal.emoji}  RANKING ${medal.label.toUpperCase()}`, 150, 1030);
+                context.fillStyle = '#fef3c7';
+                context.font = '400 34px Arial';
+                context.fillText(safeName, 150, 1190);
+                context.fillStyle = '#cbd5e1';
+                context.font = '400 26px Arial';
+                context.fillText('Desafios literários da Poefo', 150, 1305);
+
+                const posterDataUrl = canvas.toDataURL('image/png');
+                const shareText = `🎮 Meu score na Arena Literária Poefo: ${totalScore} pontos, ranking ${medal.label}.`;
+                sessionStorage.setItem('pendingShareScore', JSON.stringify({ score: totalScore, text: shareText, posterDataUrl }));
+                window.location.href = '/publicar';
+            });
+
+            const gamesSearch = document.getElementById('games-search');
+            const gameCards = [...document.querySelectorAll('.game-card')];
+            const filterGames = () => {
+                const query = gamesSearch.value.trim().toLocaleLowerCase();
+                gameCards.forEach(card => {
+                    card.hidden = query && !card.textContent.toLocaleLowerCase().includes(query);
+                });
+            };
+            gamesSearch?.addEventListener('input', filterGames);
+            document.getElementById('games-filter-btn')?.addEventListener('click', () => {
+                gamesSearch?.focus();
+            });
+
+            const challengeModal = document.getElementById('game-challenge-modal');
+            const gameGrid = document.getElementById('challenge-game-grid');
+            const continueChallengeButton = document.getElementById('continue-game-challenge');
+            const closeChallengeModal = () => {
+                challengeModal.style.display = 'none';
+            };
+            const games = gameCards.map(card => ({
+                name: card.querySelector('h3')?.textContent.trim(),
+                url: card.getAttribute('href'),
+                icon: card.querySelector('.card-icon')?.textContent.trim() || '🎮',
+                description: card.querySelector('p')?.textContent.trim() || '',
+                category: card.querySelector('.game-badge')?.textContent.trim() || 'Desafio'
+            })).filter(game => game.name && game.url);
+            let selectedGame = null;
+            const selectGame = game => {
+                selectedGame = game;
+                gameGrid.querySelectorAll('.challenge-game-option').forEach(option => {
+                    option.setAttribute('aria-pressed', String(option.dataset.gameUrl === game.url));
+                });
+                continueChallengeButton.disabled = !selectedGame;
+            };
+            gameGrid.replaceChildren(...games.map(game => {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.className = 'challenge-game-option';
+                option.setAttribute('aria-pressed', 'false');
+                option.dataset.gameUrl = game.url;
+
+                const icon = document.createElement('span');
+                icon.className = 'challenge-game-icon';
+                icon.setAttribute('aria-hidden', 'true');
+                icon.textContent = game.icon;
+
+                const copy = document.createElement('span');
+                copy.className = 'challenge-game-copy';
+                const name = document.createElement('span');
+                name.className = 'challenge-game-name';
+                name.textContent = game.name;
+                const category = document.createElement('span');
+                category.className = 'challenge-game-category';
+                category.textContent = game.category;
+                const description = document.createElement('span');
+                description.className = 'challenge-game-description';
+                description.textContent = game.description;
+                copy.append(name, category, description);
+
+                const check = document.createElement('span');
+                check.className = 'challenge-game-check';
+                check.setAttribute('aria-hidden', 'true');
+                check.textContent = '✓';
+                option.append(icon, copy, check);
+                option.addEventListener('click', () => selectGame(game));
+                return option;
+            }));
+            if (games.length) selectGame(games[0]);
+
+            challengeButton?.addEventListener('click', () => {
+                if (!games.length) {
+                    alert('Não há jogos disponíveis para desafiar.');
+                    return;
+                }
+                challengeModal.style.display = 'flex';
+                gameGrid.querySelector('.challenge-game-option')?.focus();
+            });
+            challengeModal?.addEventListener('click', event => {
+                if (event.target === challengeModal) closeChallengeModal();
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && challengeModal.style.display === 'flex') closeChallengeModal();
+            });
+            document.getElementById('close-game-challenge')?.addEventListener('click', closeChallengeModal);
+            document.getElementById('cancel-game-challenge')?.addEventListener('click', closeChallengeModal);
+            document.getElementById('continue-game-challenge')?.addEventListener('click', () => {
+                if (!selectedGame) {
+                    alert('Escolha um jogo para continuar.');
+                    return;
+                }
+                const gameUrl = new URL(selectedGame.url, window.location.href).href;
+                const userName = sessionStorage.getItem('currentUserName') || localStorage.getItem('currentUserName') || 'Um contato';
+                const text = `⚔️ ${userName} desafiou você para jogar ${selectedGame.name}! Vamos jogar? ${gameUrl}`;
+                sessionStorage.setItem('pendingGameChallenge', JSON.stringify({
+                    gameName: selectedGame.name,
+                    gameUrl,
+                    text
+                }));
+                window.location.href = '/chat';
+            });
+        });

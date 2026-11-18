@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Nook no Perfil — Visualização 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        sans: ['Inter', 'Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        canvas: {
+                            50: '#FAF8F5',
+                            100: '#F7F5F0',
+                            200: '#EAE7DF',
+                            300: '#DFDCD2',
+                            400: '#CFCBC0',
+                        },
+                        ink: {
+                            900: '#141414',
+                            800: '#181818',
+                            600: '#52504B',
+                            500: '#6E6C66',
+                        },
+                        amber: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            background-color: #F7F5F0;
+            color: #141414;
+            overflow: hidden;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #viewer-wrapper {
+            background: radial-gradient(circle at center, #FAF8F5 0%, #E6E2D8 100%);
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #viewer-canvas-container {
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #viewer-canvas-container canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+            touch-action: none;
+        }
+
+        .editorial-glass {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid #DFDCD2;
+        }
+    </style>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="../scripts/firebase-config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script>
+        if (!firebase.apps.length) firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+        const db = firebase.database();
+
+        async function safeReadRef(path) {
+            try {
+                const snap = await db.ref(path).once('value');
+                return snap.exists() ? snap.val() : null;
+            } catch (err) {
+                if (err && (err.code === 'PERMISSION_DENIED' || (err.message && err.message.toLowerCase().includes('permission')))) {
+                    console.warn('Permissão negada ao ler', path);
+                    return null;
+                }
+                console.error('Erro ao ler RTDB:', path, err);
+                return null;
+            }
+        }
+    </script>
+</head>
+<body class="font-sans antialiased h-[100dvh] w-screen flex flex-col overflow-hidden">
+
+    <!-- CABEÇALHO DO PERFIL (SOMENTE LEITURA) -->
+    <header class="h-14 border-b border-canvas-300 bg-canvas-100/95 px-3 sm:px-6 flex items-center justify-between shrink-0 z-30">
+        <!-- Identidade do Dono do Book Nook -->
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-ink-900 text-white flex items-center justify-center font-display font-bold text-xs shrink-0 shadow-xs" id="owner-avatar">
+                LB
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <h1 id="nook-title" class="font-display text-sm sm:text-base font-bold tracking-tight text-ink-900 truncate">
+                        Meu Santuário Literário
+                    </h1>
+                    <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-canvas-200 text-ink-600 border border-canvas-300">
+                        <i data-lucide="eye" class="w-3 h-3"></i> Vitrine Pública
+                    </span>
+                </div>
+                <p id="owner-subtitle" class="text-[11px] text-ink-500 truncate">
+                    Criado por Leitor da Biblioteca
+                </p>
+            </div>
+        </div>
+
+        <!-- Controles de Câmera (Sem ferramentas de edição) -->
+        <div class="hidden md:flex items-center gap-1 bg-canvas-200 p-1 rounded-full border border-canvas-300">
+            <button type="button" onclick="setCameraPreset('perspective')" id="cam-perspective" class="cam-btn px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="rotate-3d" class="w-3.5 h-3.5"></i> 3D Livre
+            </button>
+            <button type="button" onclick="setCameraPreset('front')" id="cam-front" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i> Frente
+            </button>
+            <button type="button" onclick="setCameraPreset('top')" id="cam-top" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Cima
+            </button>
+            <div class="w-[1px] h-4 bg-canvas-300 mx-1"></div>
+            <button type="button" onclick="toggleBookshelfContext()" id="btn-bookshelf" class="px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="library" class="w-3.5 h-3.5"></i> Na Estante
+            </button>
+        </div>
+
+        <!-- Ações Sociais e de Visualização -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Rotação Automática (Modo Vitrine) -->
+            <button type="button" onclick="toggleAutoRotate()" id="btn-autorotate" class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer" title="Girar Automaticamente">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Girar</span>
+            </button>
+
+            <!-- Luz Ambiente -->
+            <button type="button" onclick="cycleLightingMode()" class="w-8 h-8 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 flex items-center justify-center transition-colors cursor-pointer" title="Alternar Luz (Dia / Entardecer / Noite LED)">
+                <i data-lucide="sun-moon" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Curtir Book Nook -->
+            <button type="button" onclick="toggleLikeNook()" id="btn-like" class="px-3 py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
+                <i data-lucide="heart" id="like-icon" class="w-3.5 h-3.5 text-ink-900"></i>
+                <span id="like-count">24</span>
+            </button>
+
+            <!-- Compartilhar Link (funciona em localhost com dados embutidos) -->
+            <button type="button" onclick="copyShareLink()" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" title="Copiar link de visualização">
+                <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Compartilhar</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DE VISUALIZAÇÃO 3D (TELA CHEIA / EMBED PERFIL) -->
+    <main class="flex-1 relative overflow-hidden" id="viewer-wrapper">
+        <div id="viewer-canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Card Flutuante de Detalhes do Book Nook (Inspecionar Peças) -->
+        <div class="absolute top-3 left-3 z-20 max-w-[280px] sm:max-w-xs">
+            <div class="editorial-glass rounded-2xl shadow-sm overflow-hidden">
+                <div onclick="toggleInfoCard()" class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-canvas-200/50 transition-colors">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" id="sync-dot"></span>
+                        <span class="text-xs font-bold text-ink-900">Detalhes do Diorama</span>
+                    </div>
+                    <span id="items-total-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-canvas-200 text-ink-600">
+                        0 peças
+                    </span>
+                </div>
+
+                <div id="info-card-body" class="px-3.5 pb-3 pt-1 border-t border-canvas-300/70 space-y-2">
+                    <p class="text-[11px] text-ink-600 leading-relaxed">
+                        Arraste para girar em 360° ou toque em qualquer objeto dentro do Book Nook para ver seu nome.
+                    </p>
+                    <div id="inspected-item-pill" class="hidden items-center justify-between bg-canvas-100 border border-canvas-300 rounded-xl px-2.5 py-1.5">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-ink-500">Peça:</span>
+                        <span id="inspected-item-name" class="text-xs font-bold text-ink-900 truncate max-w-[160px]">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controles Mobile de Câmera -->
+        <div class="flex md:hidden absolute bottom-3 left-3 z-20 items-center gap-1 editorial-glass p-1 rounded-full shadow-sm">
+            <button type="button" onclick="setCameraPreset('perspective')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink-900 text-white">3D</button>
+            <button type="button" onclick="setCameraPreset('front')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Frente</button>
+            <button type="button" onclick="setCameraPreset('top')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Cima</button>
+            <button type="button" onclick="toggleBookshelfContext()" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Estante</button>
+        </div>
+
+        <!-- Botão Discreto para Voltar/Editar (Caso o próprio dono esteja testando no localhost) -->
+        <a href="index.html" class="hidden sm:inline-flex absolute bottom-3 right-3 z-20 editorial-glass hover:bg-white px-3 py-1.5 rounded-full text-[11px] font-semibold text-ink-600 hover:text-ink-900 items-center gap-1.5 transition-colors shadow-2xs">
+            <i data-lucide="pen-tool" class="w-3 h-3"></i> Abrir no Editor
+        </a>
+    </main>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-20 opacity-0 pointer-events-none z-50 bg-ink-900 text-white px-4 py-2 rounded-full shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span id="toast-msg">Atualizado!</span>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // =========================================================================
+        // 1. ESTADO DE VISUALIZAÇÃO (SOMENTE LEITURA)
+        // =========================================================================
+        const STORAGE_KEY = 'biblioteca_booknook_3d_save';
+
+        const viewerState = {
+            ownerName: 'Leitor da Biblioteca',
+            nookTitle: 'Meu Santuário Literário',
+            surfaces: {
+                floor: { texture: 'wood_oak', color: '#8b5a2b' },
+                back:  { texture: 'brick', color: '#8c3b2b' },
+                left:  { texture: 'wood_dark', color: '#5c3a21' },
+                right: { texture: 'wallpaper_vintage', color: '#475e49' },
+            },
+            ceilingVisible: false,
+            bookshelfVisible: false,
+            lightingMode: 'day',
+            autoRotate: false,
+            liked: false,
+            likes: 24,
+            placedObjects: [],
+            rawPayload: null
+        };
+
+        // =========================================================================
+        // 2. TEXTURAS PROCEDURAIS & MODELOS 3D (MESMO MOTOR DO EDITOR)
+        // =========================================================================
+        const textureCache = {};
+
+        function getProceduralTexture(type, tintHex = '#ffffff') {
+            const key = `${type}_${tintHex}`;
+            if (textureCache[key]) return textureCache[key];
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = tintHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            if (type === 'wood_oak' || type === 'wood_dark' || type === 'wood_rustic') {
+                ctx.fillStyle = 'rgba(0,0,0,0.18)';
+                for (let y = 0; y < 256; y += 32) {
+                    ctx.fillRect(0, y, 256, 2);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                    ctx.beginPath();
+                    ctx.moveTo(0, y + 14);
+                    ctx.bezierCurveTo(85, y + 8, 170, y + 22, 256, y + 14);
+                    ctx.stroke();
+                }
+                for (let x = 0; x < 256; x += 128) ctx.fillRect(x, 0, 2, 256);
+            } else if (type === 'brick') {
+                const brickH = 24, brickW = 52;
+                for (let row = 0; row < 256 / brickH; row++) {
+                    const y = row * brickH;
+                    const offset = (row % 2) * (brickW / 2);
+                    ctx.fillStyle = 'rgba(220, 210, 200, 0.25)';
+                    ctx.fillRect(0, y, 256, 2);
+                    for (let col = -1; col < 256 / brickW + 1; col++) {
+                        const x = col * brickW + offset;
+                        ctx.fillStyle = (row + col) % 3 === 0 ? 'rgba(0,0,0,0.15)' : 'rgba(255,200,150,0.06)';
+                        ctx.fillRect(x + 2, y + 2, brickW - 4, brickH - 4);
+                        ctx.fillStyle = 'rgba(220, 210, 200, 0.25)';
+                        ctx.fillRect(x, y, 2, brickH);
+                    }
+                }
+            } else if (type === 'stone') {
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+                ctx.lineWidth = 3;
+                for (let y = 0; y < 256; y += 42) {
+                    for (let x = 0; x < 256; x += 64) {
+                        const shift = (y / 42) % 2 === 0 ? 0 : 24;
+                        ctx.fillStyle = (x + y) % 84 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.12)';
+                        ctx.fillRect(x + shift, y, 60, 38);
+                        ctx.strokeRect(x + shift, y, 60, 38);
+                    }
+                }
+            } else if (type === 'wallpaper_vintage') {
+                ctx.fillStyle = 'rgba(255, 235, 190, 0.08)';
+                for (let x = 0; x < 256; x += 24) ctx.fillRect(x, 0, 8, 256);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+                for (let y = 16; y < 256; y += 32) {
+                    for (let x = 16; x < 256; x += 32) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (type === 'marble') {
+                ctx.strokeStyle = 'rgba(120, 120, 130, 0.18)';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 6; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * 45);
+                    ctx.bezierCurveTo(90, i * 45 + 30, 160, i * 45 - 25, 256, i * 45 + 15);
+                    ctx.stroke();
+                }
+            } else if (type === 'grass') {
+                for (let i = 0; i < 900; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(163, 230, 53, 0.16)' : 'rgba(6, 78, 59, 0.25)';
+                    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 5);
+                }
+            } else if (type === 'cyberpunk') {
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(8, 8, 240, 240);
+                ctx.strokeRect(32, 32, 192, 192);
+                ctx.fillStyle = 'rgba(232, 121, 249, 0.18)';
+                ctx.fillRect(120, 0, 4, 256);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            textureCache[key] = tex;
+            return tex;
+        }
+
+        // Definições dos Modelos 3D para reconstrução fiel da cena salva
+        const itemBuilders = {
+            tapete_simples: {
+                name: 'Tapete Persa Redondo',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.03, 32), new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.9 }));
+                    const ring = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.78, 32), new THREE.MeshStandardMaterial({ color: 0xd97706, side: THREE.DoubleSide }));
+                    ring.rotation.x = -Math.PI / 2;
+                    ring.position.y = 0.018;
+                    g.add(base, ring);
+                    return g;
+                }
+            },
+            prateleira_parede: {
+                name: 'Prateleira de Madeira',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.45), woodMat);
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.35), woodMat);
+                    b1.position.set(-0.6, -0.15, -0.02);
+                    const b2 = b1.clone();
+                    b2.position.x = 0.6;
+                    g.add(board, b1, b2);
+                    return g;
+                }
+            },
+            escada_madeira: {
+                name: 'Escada de Biblioteca',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+                    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.2, 0.12), mat);
+                    railL.position.set(-0.35, 1.55, 0);
+                    railL.rotation.x = -0.15;
+                    const railR = railL.clone();
+                    railR.position.x = 0.35;
+                    g.add(railL, railR);
+                    for (let i = 0; i < 7; i++) {
+                        const step = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.14), mat);
+                        step.position.set(0, 0.35 + i * 0.42, -0.05 - i * 0.06);
+                        g.add(step);
+                    }
+                    return g;
+                }
+            },
+            arco_pedra: {
+                name: 'Arco Arquitetônico',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
+                    const colL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 0.35), stoneMat);
+                    colL.position.set(-1.1, 1.2, 0);
+                    const colR = colL.clone();
+                    colR.position.x = 1.1;
+                    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.18, 12, 24, Math.PI), stoneMat);
+                    arch.position.set(0, 2.35, 0);
+                    g.add(colL, colR, arch);
+                    return g;
+                }
+            },
+            pilha_livros: {
+                name: 'Pilha de Livros Antigos',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const colors = [0x991b1b, 0x065f46, 0x1e3a8a, 0xb45309];
+                    for (let i = 0; i < 4; i++) {
+                        const book = new THREE.Group();
+                        const cover = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.65 - i * 0.04, 0.12, 0.48 - i * 0.03),
+                            new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.7 })
+                        );
+                        const pages = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.61 - i * 0.04, 0.09, 0.44 - i * 0.03),
+                            new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+                        );
+                        pages.position.x = 0.02;
+                        book.add(cover, pages);
+                        book.position.y = 0.06 + i * 0.12;
+                        book.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.18;
+                        g.add(book);
+                    }
+                    return g;
+                }
+            },
+            estante_alta: {
+                name: 'Estante Repleta de Livros',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const wood = new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.75 });
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 0.08), wood);
+                    back.position.set(0, 1.4, -0.22);
+                    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.48), wood);
+                    sideL.position.set(-0.66, 1.4, 0);
+                    const sideR = sideL.clone();
+                    sideR.position.x = 0.66;
+                    g.add(back, sideL, sideR);
+
+                    const bookPalette = [0x991b1b, 0x1e40af, 0x065f46, 0xb45309, 0x581c87, 0x9a3412];
+                    for (let shelf = 0; shelf < 5; shelf++) {
+                        const y = 0.1 + shelf * 0.65;
+                        const plank = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.46), wood);
+                        plank.position.set(0, y, 0);
+                        g.add(plank);
+                        if (shelf < 4) {
+                            let curX = -0.56;
+                            while (curX < 0.5) {
+                                const bw = 0.07 + ((Math.abs(Math.sin(curX * 12 + shelf)) * 0.05));
+                                const bh = 0.42 + ((Math.abs(Math.cos(curX * 9)) * 0.12));
+                                const col = bookPalette[Math.floor(Math.abs(Math.sin(curX * 7 + shelf)) * bookPalette.length)];
+                                const bk = new THREE.Mesh(
+                                    new THREE.BoxGeometry(bw, bh, 0.34),
+                                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
+                                );
+                                bk.position.set(curX + bw / 2, y + 0.03 + bh / 2, 0.02);
+                                g.add(bk);
+                                curX += bw + 0.015;
+                            }
+                        }
+                    }
+                    return g;
+                }
+            },
+            escrivaninha_classica: {
+                name: 'Escrivaninha de Mogno',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const deskMat = new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.5 });
+                    const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.85), deskMat);
+                    top.position.y = 0.95;
+                    const pedL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.78), deskMat);
+                    pedL.position.set(-0.58, 0.45, 0);
+                    const pedR = pedL.clone();
+                    pedR.position.x = 0.58;
+                    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.01, 0.42), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                    paper.position.set(0, 1.005, 0.05);
+                    paper.rotation.y = 0.15;
+                    g.add(top, pedL, pedR, paper);
+                    return g;
+                }
+            },
+            globo_terrestre: {
+                name: 'Globo Terrestre Antigo',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7, roughness: 0.3 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 0.08, 20), brass);
+                    base.position.y = 0.04;
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 12), brass);
+                    stem.position.y = 0.28;
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 10, 24), brass);
+                    ring.position.y = 0.85;
+                    ring.rotation.z = 0.35;
+                    const sphere = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.36, 20, 20),
+                        new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
+                    );
+                    sphere.position.y = 0.85;
+                    g.add(base, stem, ring, sphere);
+                    return g;
+                }
+            },
+            abajur_esmeralda: {
+                name: 'Abajur de Banqueiro LED',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7, roughness: 0.3 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.05, 16), brass);
+                    base.position.y = 0.025;
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 12), brass);
+                    pole.position.y = 0.28;
+                    const shade = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.12, 0.22, 0.16, 16, 1, false, 0, Math.PI),
+                        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9, roughness: 0.2 })
+                    );
+                    shade.rotation.z = Math.PI / 2;
+                    shade.rotation.y = Math.PI / 2;
+                    shade.position.set(0, 0.52, 0.04);
+                    const light = new THREE.PointLight(0x34d399, 1.4, 4.5);
+                    light.position.set(0, 0.45, 0.15);
+                    light.userData.baseIntensity = 1.4;
+                    g.add(base, pole, shade, light);
+                    return g;
+                }
+            },
+            caldeirao_magico: {
+                name: 'Caldeirão Borbulhante',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const iron = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.5 });
+                    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 16), iron);
+                    pot.position.y = 0.42;
+                    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), iron);
+                    rim.rotation.x = Math.PI / 2;
+                    rim.position.y = 0.72;
+                    const brew = new THREE.Mesh(
+                        new THREE.CircleGeometry(0.35, 20),
+                        new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.5 })
+                    );
+                    brew.rotation.x = -Math.PI / 2;
+                    brew.position.y = 0.73;
+                    const light = new THREE.PointLight(0x4ade80, 1.8, 5);
+                    light.position.set(0, 0.95, 0);
+                    light.userData.baseIntensity = 1.8;
+                    g.add(pot, rim, brew, light);
+                    return g;
+                }
+            },
+            cristal_flutuante: {
+                name: 'Cristal Arcano Brilhante',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+                    ped.position.y = 0.125;
+                    const crystal = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.32, 0),
+                        new THREE.MeshStandardMaterial({ color: 0xd8b4fe, emissive: 0x9333ea, emissiveIntensity: 1.4, roughness: 0.1 })
+                    );
+                    crystal.scale.set(0.75, 1.45, 0.75);
+                    crystal.position.y = 0.85;
+                    const light = new THREE.PointLight(0xc084fc, 1.6, 5);
+                    light.position.y = 0.85;
+                    light.userData.baseIntensity = 1.6;
+                    g.add(ped, crystal, light);
+                    return g;
+                }
+            },
+            vassoura_magica: {
+                name: 'Vassoura Voadora',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.8, 10), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                    stick.position.y = 0.95;
+                    stick.rotation.z = 0.18;
+                    const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.9 }));
+                    bristles.position.set(0.14, 0.28, 0);
+                    bristles.rotation.z = 0.18;
+                    g.add(stick, bristles);
+                    return g;
+                }
+            },
+            estante_pocoes: {
+                name: 'Prateleira de Poções LED',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.07, 0.35), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                    g.add(shelf);
+                    const potions = [
+                        { x: -0.42, c: 0xef4444, r: 0.12 },
+                        { x: -0.12, c: 0x38bdf8, r: 0.14 },
+                        { x: 0.18,  c: 0xa855f7, r: 0.11 },
+                        { x: 0.45,  c: 0xfacc15, r: 0.12 },
+                    ];
+                    potions.forEach(p => {
+                        const flask = new THREE.Mesh(
+                            new THREE.SphereGeometry(p.r, 14, 14),
+                            new THREE.MeshStandardMaterial({ color: p.c, emissive: p.c, emissiveIntensity: 1.1, roughness: 0.15 })
+                        );
+                        flask.position.set(p.x, 0.035 + p.r, 0);
+                        g.add(flask);
+                    });
+                    const light = new THREE.PointLight(0x7dd3fc, 1.3, 4);
+                    light.position.set(0, 0.35, 0.15);
+                    light.userData.baseIntensity = 1.3;
+                    g.add(light);
+                    return g;
+                }
+            },
+            lareira_acesa: {
+                name: 'Lareira de Tijolos Acesa',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brick = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 });
+                    const wood = new THREE.MeshStandardMaterial({ color: 0x3b1c0e, roughness: 0.6 });
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.55, 0.55), brick);
+                    body.position.y = 0.775;
+                    const mantel = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.12, 0.68), wood);
+                    mantel.position.y = 1.58;
+                    const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.25), new THREE.MeshStandardMaterial({ color: 0x09090b }));
+                    firebox.position.set(0, 0.42, 0.18);
+                    const flame = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.24, 0.45, 10),
+                        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf59e0b, emissiveIntensity: 2.0 })
+                    );
+                    flame.position.set(0, 0.32, 0.22);
+                    const light = new THREE.PointLight(0xf97316, 2.2, 6);
+                    light.position.set(0, 0.55, 0.48);
+                    light.userData.baseIntensity = 2.2;
+                    g.add(body, mantel, firebox, flame, light);
+                    return g;
+                }
+            },
+            poltrona_couro: {
+                name: 'Poltrona de Leitura',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const leather = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 });
+                    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.9), leather);
+                    seat.position.y = 0.28;
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.22), leather);
+                    back.position.set(0, 0.72, -0.34);
+                    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.88), leather);
+                    armL.position.set(-0.45, 0.42, 0);
+                    const armR = armL.clone();
+                    armR.position.x = 0.45;
+                    g.add(seat, back, armL, armR);
+                    return g;
+                }
+            },
+            gato_dormindo: {
+                name: 'Gato Dormindo Enrolado',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const fur = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.85 });
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), fur);
+                    body.scale.set(1.2, 0.65, 1);
+                    body.position.y = 0.14;
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), fur);
+                    head.position.set(-0.18, 0.22, 0.08);
+                    const ear1 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), fur);
+                    ear1.position.set(-0.22, 0.35, 0.04);
+                    const ear2 = ear1.clone();
+                    ear2.position.z = 0.12;
+                    g.add(body, head, ear1, ear2);
+                    return g;
+                }
+            },
+            quadro_parede: {
+                name: 'Quadro Paisagem Dourada',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.06), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.6 }));
+                    const art = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.58, 0.07), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
+                    g.add(frame, art);
+                    return g;
+                }
+            },
+            cerejeira_flor: {
+                name: 'Árvore Cerejeira em Flor',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 1.4, 10), trunkMat);
+                    trunk.position.y = 0.7;
+                    g.add(trunk);
+                    const blossomColors = [0xf472b6, 0xf9a8d4, 0xec4899];
+                    const puffs = [
+                        { x: 0, y: 1.65, z: 0, r: 0.65 },
+                        { x: -0.45, y: 1.42, z: 0.2, r: 0.48 },
+                        { x: 0.45, y: 1.45, z: -0.15, r: 0.5 },
+                        { x: 0.1, y: 1.5, z: 0.42, r: 0.44 },
+                    ];
+                    puffs.forEach((p, idx) => {
+                        const foliage = new THREE.Mesh(
+                            new THREE.DodecahedronGeometry(p.r, 1),
+                            new THREE.MeshStandardMaterial({ color: blossomColors[idx % 3], roughness: 0.8 })
+                        );
+                        foliage.position.set(p.x, p.y, p.z);
+                        g.add(foliage);
+                    });
+                    return g;
+                }
+            },
+            lanterna_japonesa: {
+                name: 'Lanterna de Pedra Toro',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stone = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+                    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), stone);
+                    base.position.y = 0.06;
+                    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.55, 8), stone);
+                    pillar.position.y = 0.38;
+                    const lanternCore = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.26, 0.26, 0.26),
+                        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.5 })
+                    );
+                    lanternCore.position.y = 0.78;
+                    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.22, 6), stone);
+                    roof.position.y = 1.02;
+                    const light = new THREE.PointLight(0xfbbf24, 1.5, 4.5);
+                    light.position.y = 0.78;
+                    light.userData.baseIntensity = 1.5;
+                    g.add(base, pillar, lanternCore, roof, light);
+                    return g;
+                }
+            },
+            vaso_planta: {
+                name: 'Vaso de Samambaia',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.32, 14), new THREE.MeshStandardMaterial({ color: 0xc2410c }));
+                    pot.position.y = 0.16;
+                    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                    bush.position.y = 0.42;
+                    g.add(pot, bush);
+                    return g;
+                }
+            },
+            varal_leds: {
+                name: 'Varal de Micro-LEDs Quentes',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfbbf24, emissiveIntensity: 2.2 });
+                    for (let i = -3; i <= 3; i++) {
+                        const x = i * 0.35;
+                        const sag = -Math.cos((i / 3) * (Math.PI / 2)) * 0.25;
+                        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), bulbMat);
+                        bulb.position.set(x, sag, 0);
+                        g.add(bulb);
+                    }
+                    const light = new THREE.PointLight(0xfbbf24, 1.8, 6);
+                    light.position.set(0, -0.2, 0);
+                    light.userData.baseIntensity = 1.8;
+                    g.add(light);
+                    return g;
+                }
+            },
+            castical_vela: {
+                name: 'Castiçal Dourado com Vela',
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const gold = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.05, 14), gold);
+                    base.position.y = 0.025;
+                    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                    candle.position.y = 0.21;
+                    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 2 }));
+                    flame.position.y = 0.41;
+                    const light = new THREE.PointLight(0xfbbf24, 1.2, 3.5);
+                    light.position.y = 0.46;
+                    light.userData.baseIntensity = 1.2;
+                    g.add(base, candle, flame, light);
+                    return g;
+                }
+            }
+        };
+
+        // =========================================================================
+        // 3. MOTOR 3D SOMENTE LEITURA (ORBITAL + INSPEÇÃO DE PEÇAS)
+        // =========================================================================
+        let scene, camera, renderer, raycaster, mouse;
+        let roomGroup, shelfBooksGroup, ceilingMesh;
+        const wallMeshes = {};
+        let ambientLight, dirLight;
+
+        const NOOK_W = 3.2;
+        const NOOK_H = 4.4;
+        const NOOK_D = 4.0;
+
+        const orbit = {
+            theta: 0.35,
+            phi: 1.22,
+            radius: 8.0,
+            target: new THREE.Vector3(0, 1.8, 0),
+            isOrbiting: false,
+            prevMouse: { x: 0, y: 0 }
+        };
+
+        function initViewer3D() {
+            const container = document.getElementById('viewer-canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xEDEAE2);
+            scene.fog = new THREE.FogExp2(0xEDEAE2, 0.02);
+
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            ambientLight = new THREE.AmbientLight(0xfffaf0, 0.78);
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(4, 9, 6);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            buildRoomStructure();
+            buildBookshelfContext();
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupViewerControls(container);
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            animate();
+        }
+
+        function updateCameraPosition() {
+            const x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+            const y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+            const z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+            camera.position.set(x, y, z);
+            camera.lookAt(orbit.target);
+        }
+
+        function buildRoomStructure() {
+            roomGroup = new THREE.Group();
+            scene.add(roomGroup);
+            const t = 0.14;
+
+            const floor = new THREE.Mesh(
+                new THREE.BoxGeometry(NOOK_W + t * 2, t, NOOK_D + t),
+                new THREE.MeshStandardMaterial({ roughness: 0.75 })
+            );
+            floor.position.set(0, -t / 2, 0);
+            floor.receiveShadow = true;
+            wallMeshes.floor = floor;
+            roomGroup.add(floor);
+
+            const back = new THREE.Mesh(
+                new THREE.BoxGeometry(NOOK_W + t * 2, NOOK_H, t),
+                new THREE.MeshStandardMaterial({ roughness: 0.8 })
+            );
+            back.position.set(0, NOOK_H / 2, -NOOK_D / 2 - t / 2);
+            back.receiveShadow = true;
+            back.castShadow = true;
+            wallMeshes.back = back;
+            roomGroup.add(back);
+
+            const sideGeo = new THREE.BoxGeometry(t, NOOK_H, NOOK_D);
+            const left = new THREE.Mesh(sideGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }));
+            left.position.set(-NOOK_W / 2 - t / 2, NOOK_H / 2, 0);
+            left.receiveShadow = true;
+            left.castShadow = true;
+            wallMeshes.left = left;
+            roomGroup.add(left);
+
+            const right = new THREE.Mesh(sideGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }));
+            right.position.set(NOOK_W / 2 + t / 2, NOOK_H / 2, 0);
+            right.receiveShadow = true;
+            right.castShadow = true;
+            wallMeshes.right = right;
+            roomGroup.add(right);
+
+            ceilingMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(NOOK_W + t * 2, t, NOOK_D + t),
+                new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.7 })
+            );
+            ceilingMesh.position.set(0, NOOK_H + t / 2, 0);
+            ceilingMesh.visible = false;
+            roomGroup.add(ceilingMesh);
+        }
+
+        function buildBookshelfContext() {
+            shelfBooksGroup = new THREE.Group();
+            shelfBooksGroup.visible = false;
+
+            const shelfMat = new THREE.MeshStandardMaterial({ color: 0x2b1810, roughness: 0.7 });
+            const bottomPlank = new THREE.Mesh(new THREE.BoxGeometry(11, 0.25, 4.6), shelfMat);
+            bottomPlank.position.set(0, -0.26, 0);
+            const topPlank = new THREE.Mesh(new THREE.BoxGeometry(11, 0.25, 4.6), shelfMat);
+            topPlank.position.set(0, NOOK_H + 0.26, 0);
+            shelfBooksGroup.add(bottomPlank, topPlank);
+
+            const bookColors = [0x7f1d1d, 0x1e3a8a, 0x14532d, 0x78350f, 0x3b0764, 0x3f3f46];
+            [-1, 1].forEach(side => {
+                let offset = NOOK_W / 2 + 0.25;
+                for (let i = 0; i < 6; i++) {
+                    const bw = 0.36 + (i % 3) * 0.08;
+                    const bh = 3.6 + (i % 2) * 0.45;
+                    const bd = 3.5 + (i % 2) * 0.2;
+                    const book = new THREE.Mesh(
+                        new THREE.BoxGeometry(bw, bh, bd),
+                        new THREE.MeshStandardMaterial({ color: bookColors[(i + (side > 0 ? 2 : 0)) % bookColors.length], roughness: 0.65 })
+                    );
+                    book.position.set(side * (offset + bw / 2), bh / 2 - 0.14, 0.1);
+                    book.castShadow = true;
+                    book.receiveShadow = true;
+                    shelfBooksGroup.add(book);
+                    offset += bw + 0.03;
+                }
+            });
+
+            scene.add(shelfBooksGroup);
+        }
+
+        function setupViewerControls(container) {
+            let pinchStartDist = 0;
+            let pinchStartRadius = orbit.radius;
+            let downPos = { x: 0, y: 0 };
+
+            function inspectItemAt(clientX, clientY) {
+                const rect = container.getBoundingClientRect();
+                mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                const hits = raycaster.intersectObjects(viewerState.placedObjects, true);
+                const pill = document.getElementById('inspected-item-pill');
+                const label = document.getElementById('inspected-item-name');
+
+                if (hits.length > 0) {
+                    let cur = hits[0].object;
+                    while (cur && !cur.userData.itemName) cur = cur.parent;
+                    if (cur && cur.userData.itemName) {
+                        label.textContent = cur.userData.itemName;
+                        pill.classList.remove('hidden');
+                        pill.classList.add('flex');
+                        return;
+                    }
+                }
+                pill.classList.add('hidden');
+                pill.classList.remove('flex');
+            }
+
+            // Mouse
+            container.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                orbit.isOrbiting = true;
+                downPos = { x: e.clientX, y: e.clientY };
+                orbit.prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!orbit.isOrbiting) return;
+                const dx = e.clientX - orbit.prevMouse.x;
+                const dy = e.clientY - orbit.prevMouse.y;
+                orbit.prevMouse = { x: e.clientX, y: e.clientY };
+                orbit.theta -= dx * 0.008;
+                orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.008, 0.14, 1.52);
+                updateCameraPosition();
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                if (!orbit.isOrbiting) return;
+                orbit.isOrbiting = false;
+                if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 5) {
+                    inspectItemAt(e.clientX, e.clientY);
+                }
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.005, 4.2, 14.5);
+                updateCameraPosition();
+            }, { passive: false });
+
+            // Touch (bloqueia scroll da página mobile ao interagir no visor)
+            container.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1) {
+                    orbit.isOrbiting = true;
+                    downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    orbit.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    orbit.isOrbiting = false;
+                    pinchStartDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    pinchStartRadius = orbit.radius;
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1 && orbit.isOrbiting) {
+                    const dx = e.touches[0].clientX - orbit.prevMouse.x;
+                    const dy = e.touches[0].clientY - orbit.prevMouse.y;
+                    orbit.prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    orbit.theta -= dx * 0.008;
+                    orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.008, 0.14, 1.52);
+                    updateCameraPosition();
+                } else if (e.touches.length === 2 && pinchStartDist > 0) {
+                    const curDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    orbit.radius = THREE.MathUtils.clamp(pinchStartRadius * (pinchStartDist / curDist), 4.2, 14.5);
+                    updateCameraPosition();
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                if (e.changedTouches.length > 0 && e.touches.length === 0) {
+                    const t = e.changedTouches[0];
+                    if (Math.hypot(t.clientX - downPos.x, t.clientY - downPos.y) < 6) {
+                        inspectItemAt(t.clientX, t.clientY);
+                    }
+                }
+                if (e.touches.length < 2) pinchStartDist = 0;
+                if (e.touches.length === 0) orbit.isOrbiting = false;
+            }, { passive: false });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (viewerState.autoRotate && !orbit.isOrbiting) {
+                orbit.theta += 0.0045;
+                updateCameraPosition();
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // =========================================================================
+        // 4. CARREGAMENTO & SINCRONIZAÇÃO COM O EDITOR (LOCALHOST / POSTMESSAGE)
+        // =========================================================================
+        function getFallbackDemoData() {
+            return {
+                ownerName: 'Leitor da Biblioteca',
+                nookTitle: 'Canto de Leitura & Magia',
+                surfaces: {
+                    floor: { texture: 'wood_oak', color: '#8b5a2b' },
+                    back:  { texture: 'brick', color: '#8c3b2b' },
+                    left:  { texture: 'wood_dark', color: '#5c3a21' },
+                    right: { texture: 'wallpaper_vintage', color: '#374c3c' }
+                },
+                ceilingVisible: false,
+                bookshelfVisible: true,
+                lightingMode: 'sunset',
+                items: [
+                    { itemId: 'estante_alta', position: { x: -0.82, y: 0, z: -1.62 }, rotationY: 0, scale: 1 },
+                    { itemId: 'lareira_acesa', position: { x: 0.72, y: 0, z: -1.55 }, rotationY: 0, scale: 0.95 },
+                    { itemId: 'tapete_simples', position: { x: 0.1, y: 0.02, z: 0.25 }, rotationY: 0, scale: 1.05 },
+                    { itemId: 'poltrona_couro', position: { x: -0.75, y: 0, z: 0.55 }, rotationY: 0.85, scale: 1 },
+                    { itemId: 'gato_dormindo', position: { x: 0.45, y: 0, z: -0.45 }, rotationY: -0.4, scale: 1 },
+                    { itemId: 'varal_leds', position: { x: 0, y: 3.6, z: -1.75 }, rotationY: 0, scale: 1.1 }
+                ]
+            };
+        }
+
+        function applyBookNookData(data) {
+            if (!data || typeof data !== 'object') return;
+            viewerState.rawPayload = data;
+
+            // Atualiza cabeçalho do perfil
+            const owner = data.ownerName || 'Leitor da Biblioteca';
+            const title = data.nookTitle || 'Meu Santuário Literário';
+            document.getElementById('nook-title').textContent = title;
+            document.getElementById('owner-subtitle').textContent = `Criado por ${owner}`;
+            const initials = owner.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'BN';
+            document.getElementById('owner-avatar').textContent = initials;
+
+            // Atualiza paredes e piso
+            if (data.surfaces) {
+                viewerState.surfaces = data.surfaces;
+                Object.keys(wallMeshes).forEach(key => {
+                    const cfg = data.surfaces[key];
+                    if (cfg && wallMeshes[key]) {
+                        wallMeshes[key].material.map = getProceduralTexture(cfg.texture, cfg.color);
+                        wallMeshes[key].material.needsUpdate = true;
+                    }
+                });
+            }
+
+            if (typeof data.ceilingVisible === 'boolean' && ceilingMesh) {
+                viewerState.ceilingVisible = data.ceilingVisible;
+                ceilingMesh.visible = data.ceilingVisible;
+            }
+
+            if (typeof data.bookshelfVisible === 'boolean' && shelfBooksGroup) {
+                viewerState.bookshelfVisible = data.bookshelfVisible;
+                shelfBooksGroup.visible = data.bookshelfVisible;
+                updateBookshelfButtonUI();
+            }
+
+            if (data.lightingMode) {
+                viewerState.lightingMode = data.lightingMode;
+                applyLightingMode(false);
+            }
+
+            // Limpa objetos anteriores antes de reconstruir
+            viewerState.placedObjects.forEach(obj => scene.remove(obj));
+            viewerState.placedObjects = [];
+
+            // Reconstrói cada item salvo
+            const itemsList = Array.isArray(data.items) ? data.items : [];
+            itemsList.forEach(saved => {
+                const builder = itemBuilders[saved.itemId];
+                if (!builder) return;
+
+                const obj3D = builder.build3D();
+                obj3D.position.set(saved.position.x, saved.position.y, saved.position.z);
+                obj3D.rotation.y = saved.rotationY || 0;
+                const s = saved.scale || 1;
+                obj3D.scale.set(s, s, s);
+                obj3D.userData = {
+                    itemId: saved.itemId,
+                    itemName: builder.name
+                };
+                obj3D.traverse(child => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                    }
+                });
+                scene.add(obj3D);
+                viewerState.placedObjects.push(obj3D);
+            });
+
+            document.getElementById('items-total-badge').textContent =
+                `${viewerState.placedObjects.length} ${viewerState.placedObjects.length === 1 ? 'peça' : 'peças'}`;
+        }
+
+        function loadInitialData() {
+            // 1. Prioridade: Parâmetro ?data= na URL (permite abrir link compartilhado no localhost)
+            const params = new URLSearchParams(window.location.search);
+            const encoded = params.get('data');
+            if (encoded) {
+                try {
+                    const jsonStr = decodeURIComponent(escape(atob(encoded)));
+                    applyBookNookData(JSON.parse(jsonStr));
+                    return;
+                } catch (e) { /* fallback para localStorage */ }
+            }
+
+            // 2. Segunda opção: localStorage compartilhado no mesmo localhost / domínio
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    applyBookNookData(JSON.parse(raw));
+                    return;
+                }
+            } catch (e) { /* fallback */ }
+
+            // 3. Fallback: Diorama de demonstração caso abra direto sem save prévio
+            applyBookNookData(getFallbackDemoData());
+        }
+
+        // Escuta alterações em tempo real quando o usuário salva na outra aba (index.html)
+        window.addEventListener('storage', (e) => {
+            if (e.key === STORAGE_KEY && e.newValue) {
+                try {
+                    applyBookNookData(JSON.parse(e.newValue));
+                    showToast('Book Nook atualizado em tempo real!');
+                } catch (err) {}
+            }
+        });
+
+        // Escuta mensagens via iframe (postMessage) caso você incorpore esta página dentro do perfil
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'LOAD_BOOKNOOK' && event.data.payload) {
+                applyBookNookData(event.data.payload);
+            }
+        });
+
+        // =========================================================================
+        // 5. CONTROLES DA INTERFACE DE VISUALIZAÇÃO
+        // =========================================================================
+        function setCameraPreset(preset) {
+            viewerState.autoRotate = false;
+            updateAutoRotateUI();
+
+            if (preset === 'perspective') {
+                orbit.theta = 0.35;
+                orbit.phi = 1.22;
+                orbit.radius = 8.0;
+                orbit.target.set(0, 1.8, 0);
+            } else if (preset === 'top') {
+                orbit.theta = 0.001;
+                orbit.phi = 0.15;
+                orbit.radius = 8.8;
+                orbit.target.set(0, 0.4, 0);
+            } else if (preset === 'front') {
+                orbit.theta = 0;
+                orbit.phi = Math.PI / 2;
+                orbit.radius = 7.4;
+                orbit.target.set(0, 2.0, 0);
+            }
+            updateCameraPosition();
+
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                const active = btn.id === `cam-${preset}`;
+                btn.className = active
+                    ? 'cam-btn px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
+                    : 'cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
+            });
+        }
+
+        function toggleBookshelfContext() {
+            viewerState.bookshelfVisible = !viewerState.bookshelfVisible;
+            if (shelfBooksGroup) shelfBooksGroup.visible = viewerState.bookshelfVisible;
+            updateBookshelfButtonUI();
+        }
+
+        function updateBookshelfButtonUI() {
+            const btn = document.getElementById('btn-bookshelf');
+            if (!btn) return;
+            btn.className = viewerState.bookshelfVisible
+                ? 'px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
+                : 'px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
+        }
+
+        function toggleAutoRotate() {
+            viewerState.autoRotate = !viewerState.autoRotate;
+            updateAutoRotateUI();
+        }
+
+        function updateAutoRotateUI() {
+            const btn = document.getElementById('btn-autorotate');
+            if (!btn) return;
+            btn.className = viewerState.autoRotate
+                ? 'w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-ink-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer'
+                : 'w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer';
+        }
+
+        function cycleLightingMode() {
+            const order = ['day', 'sunset', 'night'];
+            viewerState.lightingMode = order[(order.indexOf(viewerState.lightingMode) + 1) % order.length];
+            applyLightingMode(true);
+        }
+
+        function applyLightingMode(notify = true) {
+            const labels = {
+                day: 'Luz do Dia',
+                sunset: 'Entardecer Dourado',
+                night: 'Modo Noturno (LEDs Acesos)'
+            };
+            if (viewerState.lightingMode === 'day') {
+                scene.background.setHex(0xEDEAE2);
+                scene.fog.color.setHex(0xEDEAE2);
+                ambientLight.intensity = 0.78;
+                dirLight.color.setHex(0xffffff);
+                dirLight.intensity = 0.85;
+            } else if (viewerState.lightingMode === 'sunset') {
+                scene.background.setHex(0xE8DFD1);
+                scene.fog.color.setHex(0xE8DFD1);
+                ambientLight.intensity = 0.58;
+                dirLight.color.setHex(0xffb74d);
+                dirLight.intensity = 0.82;
+            } else {
+                scene.background.setHex(0x181818);
+                scene.fog.color.setHex(0x181818);
+                ambientLight.intensity = 0.34;
+                dirLight.color.setHex(0xfff3e0);
+                dirLight.intensity = 0.42;
+            }
+
+            viewerState.placedObjects.forEach(obj => {
+                obj.traverse(child => {
+                    if (child.isPointLight && child.userData && child.userData.baseIntensity !== undefined) {
+                        const mult = viewerState.lightingMode === 'night' ? 1.3 : (viewerState.lightingMode === 'sunset' ? 1.1 : 0.8);
+                        child.intensity = child.userData.baseIntensity * mult;
+                    }
+                });
+            });
+
+            if (notify) showToast(labels[viewerState.lightingMode]);
+        }
+
+        function toggleLikeNook() {
+            viewerState.liked = !viewerState.liked;
+            viewerState.likes += viewerState.liked ? 1 : -1;
+            document.getElementById('like-count').textContent = viewerState.likes;
+            const icon = document.getElementById('like-icon');
+            icon.style.fill = viewerState.liked ? '#dc2626' : 'none';
+            icon.style.color = viewerState.liked ? '#dc2626' : '#141414';
+            if (viewerState.liked) showToast('Você curtiu este Book Nook!');
+        }
+
+        function copyShareLink() {
+            let url = window.location.origin + window.location.pathname;
+            if (viewerState.rawPayload) {
+                try {
+                    const compact = btoa(unescape(encodeURIComponent(JSON.stringify(viewerState.rawPayload))));
+                    url += `?data=${compact}`;
+                } catch (e) {}
+            }
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Link de visualização copiado!');
+        }
+
+        function toggleInfoCard() {
+            document.getElementById('info-card-body').classList.toggle('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('-translate-y-20', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('-translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initViewer3D();
+            loadInitialData();
+        });
+    </script>
+</body>
+</html>

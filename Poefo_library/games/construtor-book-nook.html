@@ -1,0 +1,1983 @@
+<title>Book Nook 3D — Poefo</title>
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        sans: ['Inter', 'Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        canvas: {
+                            50: '#FAF8F5',
+                            100: '#F7F5F0',
+                            200: '#EAE7DF',
+                            300: '#DFDCD2',
+                            400: '#CFCBC0',
+                        },
+                        ink: {
+                            900: '#141414',
+                            800: '#181818',
+                            600: '#52504B',
+                            500: '#6E6C66',
+                        },
+                        amber: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html, body {
+            background-color: #F7F5F0;
+            color: #141414;
+            overflow: hidden;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Scrollbar discreta e editorial */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EAE7DF;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CFCBC0;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6E6C66;
+        }
+
+        #viewport-wrapper {
+            background: radial-gradient(circle at center, #FAF8F5 0%, #E6E2D8 100%);
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #canvas-container {
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #canvas-container canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+            touch-action: none;
+        }
+
+        .editorial-panel {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border: 1px solid #DFDCD2;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased h-[100dvh] w-screen flex flex-col overflow-hidden">
+    <header class="h-14 border-b border-canvas-300 bg-canvas-100/95 px-3 sm:px-5 flex items-center justify-between shrink-0 z-30">
+        <!-- Título & Modo -->
+        <div class="flex items-center gap-2.5">
+            <img src="../images/Logo_Poefo.png" alt="Poefo Libraly Logo" class="w-8 h-8">
+            <div>
+                <h1 class="font-display text-sm sm:text-base font-bold tracking-tight text-ink-900 leading-none">
+                   Poefo Library
+                </h1>
+                <span class="text-[11px] text-ink-500 hidden sm:inline">Estúdio Virtual</span>
+            </div>
+        </div>
+
+        <!-- Controles Rápidos de Câmera & Ambiente (Estilo Pílula) -->
+        <div class="hidden lg:flex items-center gap-1 bg-canvas-200 p-1 rounded-full border border-canvas-300">
+            <button type="button" onclick="setCameraPreset('perspective')" id="cam-perspective" class="cam-btn px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="rotate-3d" class="w-3.5 h-3.5"></i> 3D Livre
+            </button>
+            <button type="button" onclick="setCameraPreset('top')" id="cam-top" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Planta Baixa
+            </button>
+            <button type="button" onclick="setCameraPreset('front')" id="cam-front" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="eye" class="w-3.5 h-3.5"></i> Frente
+            </button>
+            <div class="w-[1px] h-4 bg-canvas-300 mx-1"></div>
+            <button type="button" onclick="toggleBookshelfContext()" id="btn-bookshelf" class="px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer" title="Simular encaixado entre livros">
+                <i data-lucide="library" class="w-3.5 h-3.5"></i> Na Estante
+            </button>
+        </div>
+
+        <!-- Moedas Literárias, Iluminação, Baixar Foto & Salvar -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Saldo de Moedas -->
+            <div class="flex items-center gap-1.5 bg-white border border-canvas-300 px-2.5 py-1 rounded-full shadow-2xs">
+                <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-500"></i>
+                <span id="coin-balance" class="text-xs font-bold text-ink-900">1.500</span>
+                <button type="button" onclick="earnReadingCoins()" class="ml-0.5 w-4 h-4 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center text-[11px] font-bold transition-colors cursor-pointer" title="Ganhar +300 Moedas de Leitura">
+                    +
+                </button>
+            </div>
+
+            <!-- Ambiente Dia/Entardecer/Noite LED -->
+            <button type="button" onclick="cycleLightingMode()" id="btn-lighting-mode" class="w-8 h-8 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 flex items-center justify-center transition-colors cursor-pointer" title="Alternar Iluminação (Dia / Entardecer / Noite LED)">
+                <i data-lucide="sun-moon" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Botão Baixar Foto para Compartilhar -->
+            <button type="button" onclick="downloadBookNookImage()" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer" title="Baixar foto do seu Book Nook para compartilhar">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <span>Baixar Foto</span>
+            </button>
+
+            <!-- Salvar Projeto -->
+            <button type="button" onclick="saveBookNookState()" class="p-2 sm:px-3 sm:py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 font-semibold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" title="Salvar Progresso">
+                <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+                <span class="hidden md:inline">Salvar</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL (Viewport 3D + Loja Lateral) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        
+        <!-- VIEWPORT 3D INTERATIVO -->
+        <div class="relative flex-none h-[56vh] lg:flex-1 lg:h-full overflow-hidden" id="viewport-wrapper">
+            <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+            <!-- Barra Flutuante Superior Esquerda: Seleção de Paredes & Planta Baixa (MINIMIZÁVEL) -->
+            <div class="absolute top-3 left-3 z-20 flex flex-col gap-2 max-w-[calc(100%-24px)]">
+                <div id="structure-panel" class="editorial-panel rounded-[20px] shadow-md transition-all duration-200 overflow-hidden">
+                    <!-- Cabeçalho Clicável para Minimizar/Expandir -->
+                    <div onclick="toggleStructurePanel()" class="flex items-center justify-between gap-2.5 px-3 py-2 cursor-pointer hover:bg-canvas-200/60 transition-colors">
+                        <span class="text-xs font-bold text-ink-900 flex items-center gap-1.5">
+                            <i data-lucide="paintbrush" class="w-3.5 h-3.5 text-ink-900"></i>
+                            <span>Estrutura & Paredes</span>
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="structure-active-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-canvas-200 text-ink-600">
+                                Piso
+                            </span>
+                            <button type="button" id="btn-toggle-structure" class="w-6 h-6 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors" title="Minimizar / Expandir">
+                                <i data-lucide="chevron-up" id="structure-chevron" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Conteúdo Recolhível do Menu -->
+                    <div id="structure-panel-body" class="px-3 pb-2.5 pt-1 border-t border-canvas-300/70">
+                        <!-- Botões de Superfície -->
+                        <div class="flex flex-wrap gap-1" id="surface-selector-btns">
+                            <button type="button" onclick="selectSurface('floor')" data-surf="floor" class="surf-btn px-2.5 py-1 rounded-full text-[11px] bg-ink-900 text-white font-semibold cursor-pointer">
+                                Piso / Planta
+                            </button>
+                            <button type="button" onclick="selectSurface('back')" data-surf="back" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                                Fundo
+                            </button>
+                            <button type="button" onclick="selectSurface('left')" data-surf="left" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                                Esq.
+                            </button>
+                            <button type="button" onclick="selectSurface('right')" data-surf="right" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                                Dir.
+                            </button>
+                            <button type="button" onclick="toggleCeiling()" id="btn-ceiling" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer" title="Mostrar/Ocultar Teto">
+                                Teto: Off
+                            </button>
+                        </div>
+
+                        <!-- Seletor de Textura e Cor Livre para a Superfície Ativa -->
+                        <div class="mt-2 pt-2 border-t border-canvas-300/70 flex items-center gap-1.5 overflow-x-auto pb-0.5" id="texture-swatches">
+                            <!-- Preenchido via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles Mobile de Câmera -->
+                <div class="flex lg:hidden items-center gap-1 editorial-panel p-1 rounded-full w-fit shadow-sm">
+                    <button type="button" onclick="setCameraPreset('perspective')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink-900 text-white">3D</button>
+                    <button type="button" onclick="setCameraPreset('top')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Planta</button>
+                    <button type="button" onclick="setCameraPreset('front')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Frente</button>
+                    <button type="button" onclick="toggleBookshelfContext()" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Estante</button>
+                </div>
+            </div>
+
+            <!-- Barra Flutuante Inferior: Ferramentas do Objeto Selecionado na Cena 3D -->
+            <div id="object-gizmo-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 editorial-panel rounded-full px-3.5 py-2 shadow-lg flex items-center gap-1.5 sm:gap-2.5 max-w-[95vw]">
+                <div class="pr-2.5 border-r border-canvas-300 hidden sm:block">
+                    <span class="text-[9px] text-ink-500 uppercase tracking-wider font-bold block leading-none">Selecionado</span>
+                    <span id="selected-obj-name" class="text-xs font-bold text-ink-900 truncate max-w-[120px] block mt-0.5">Estante Alta</span>
+                </div>
+
+                <!-- Rotação -->
+                <button type="button" onclick="transformSelected('rotate', -Math.PI/4)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Girar -45°">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="transformSelected('rotate', Math.PI/4)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Girar +45°">
+                    <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                </button>
+
+                <!-- Altura (Subir / Descer na parede) -->
+                <button type="button" onclick="transformSelected('y', 0.25)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Subir Altura (Parede)">
+                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="transformSelected('y', -0.25)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Descer Altura">
+                    <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                </button>
+
+                <!-- Escala -->
+                <button type="button" onclick="transformSelected('scale', 0.1)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Aumentar Tamanho">
+                    <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="transformSelected('scale', -0.1)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Diminuir Tamanho">
+                    <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                </button>
+
+                <div class="w-[1px] h-5 bg-canvas-300"></div>
+
+                <!-- Duplicar & Guardar -->
+                <button type="button" onclick="duplicateSelected()" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Duplicar Item">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="removeSelectedFromScene()" class="w-7 h-7 rounded-full bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 flex items-center justify-center transition-colors cursor-pointer" title="Guardar no Inventário">
+                    <i data-lucide="archive-restore" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="deselectObject()" class="w-7 h-7 rounded-full bg-white text-ink-500 hover:text-ink-900 border border-canvas-300 flex items-center justify-center transition-colors cursor-pointer" title="Fechar Seleção">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- Dica Discreta no Canto Inferior Direito -->
+            <div class="hidden sm:flex absolute bottom-3 right-3 z-10 text-[11px] font-medium text-ink-500 bg-white/85 backdrop-blur-xs px-3 py-1.5 rounded-full border border-canvas-300 items-center gap-2 pointer-events-none">
+                <span>Arraste item para mover • Arraste fundo para girar 3D • Scroll: Zoom</span>
+            </div>
+        </div>
+
+        <!-- PAINEL LATERAL: LOJA & INVENTÁRIO POR ESTILOS -->
+        <aside class="w-full lg:w-[410px] xl:w-[440px] flex-1 lg:flex-none lg:h-full border-t lg:border-t-0 lg:border-l border-canvas-300 bg-canvas-100 flex flex-col overflow-hidden z-20">
+            
+            <!-- Cabeçalho da Loja + Filtro -->
+            <div class="p-3 border-b border-canvas-300 bg-canvas-100 space-y-2.5 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1 bg-canvas-200 p-1 rounded-full border border-canvas-300">
+                        <button type="button" onclick="setCatalogTab('shop')" id="tab-shop" class="px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer">
+                            Catálogo Loja
+                        </button>
+                        <button type="button" onclick="setCatalogTab('inventory')" id="tab-inventory" class="px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer">
+                            Meus Itens <span id="inv-count" class="px-1.5 py-0.2 rounded-full bg-white text-ink-900 border border-canvas-300 text-[10px] font-bold">0</span>
+                        </button>
+                    </div>
+
+                    <!-- Filtro de Complexidade -->
+                    <select id="detail-filter" onchange="renderCatalog()" class="bg-white border border-canvas-300 rounded-full px-3 py-1.5 text-xs font-medium text-ink-900 outline-none focus:border-ink-900 cursor-pointer">
+                        <option value="all">Todos os Níveis</option>
+                        <option value="Simples">Simples</option>
+                        <option value="Detalhado">Detalhado</option>
+                        <option value="Iluminado">Iluminado ✨</option>
+                    </select>
+                </div>
+
+                <!-- Abas de Estilos (Estilo pílula idêntico aos filtros da biblioteca) -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="style-category-tabs">
+                    <!-- Gerado via JS -->
+                </div>
+            </div>
+
+            <!-- Grid de Cards Completos (<div class="item-card">) -->
+            <div id="catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 gap-2.5 content-start">
+                <!-- Preenchido via JS -->
+            </div>
+
+        </aside>
+    </main>
+
+    <!-- Notificação Flutuante (Toast) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-20 opacity-0 pointer-events-none z-50 bg-ink-900 text-white px-4 py-2 rounded-full shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+        <span id="toast-msg">Ação concluída!</span>
+    </div>
+
+    <!-- SCRIPT PRINCIPAL: MOTOR 3D + CATÁLOGO + CONSTRUTOR -->
+    <script>
+        // Inicializar ícones
+        lucide.createIcons();
+
+        // =========================================================================
+        // 1. ESTADO GLOBAL DO CONSTRUTOR E ECONOMIA DA BIBLIOTECA
+        // =========================================================================
+        const state = {
+            coins: 1500,
+            inventory: {},
+            placedObjects: [],
+            selectedSurface: 'floor',
+            structureMinimized: false,
+            surfaces: {
+                floor: { texture: 'wood_oak', color: '#8b5a2b' },
+                back:  { texture: 'brick', color: '#8c3b2b' },
+                left:  { texture: 'wood_dark', color: '#5c3a21' },
+                right: { texture: 'wallpaper_vintage', color: '#475e49' },
+            },
+            ceilingVisible: false,
+            bookshelfVisible: false,
+            lightingMode: 'day', // 'day', 'sunset', 'night'
+            activeCategory: 'all',
+            catalogTab: 'shop',
+        };
+
+        // =========================================================================
+        // 2. TEXTURAS PROCEDURAIS (CANVAS 2D) PARA PAREDES, PISOS E OBJETOS
+        // =========================================================================
+        const textureCache = {};
+
+        function getProceduralTexture(type, tintHex = '#ffffff') {
+            const key = `${type}_${tintHex}`;
+            if (textureCache[key]) return textureCache[key];
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            // Cor base
+            ctx.fillStyle = tintHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            if (type === 'wood_oak' || type === 'wood_dark' || type === 'wood_rustic') {
+                // Tábuas de madeira
+                ctx.fillStyle = 'rgba(0,0,0,0.18)';
+                for (let y = 0; y < 256; y += 32) {
+                    ctx.fillRect(0, y, 256, 2);
+                    // Veios da madeira
+                    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                    ctx.beginPath();
+                    ctx.moveTo(0, y + 14);
+                    ctx.bezierCurveTo(85, y + 8, 170, y + 22, 256, y + 14);
+                    ctx.stroke();
+                }
+                for (let x = 0; x < 256; x += 128) {
+                    ctx.fillRect(x, 0, 2, 256);
+                }
+            } else if (type === 'brick') {
+                // Tijolos aparentes
+                const brickH = 24;
+                const brickW = 52;
+                for (let row = 0; row < 256 / brickH; row++) {
+                    const y = row * brickH;
+                    const offset = (row % 2) * (brickW / 2);
+                    ctx.fillStyle = 'rgba(220, 210, 200, 0.25)';
+                    ctx.fillRect(0, y, 256, 2);
+                    for (let col = -1; col < 256 / brickW + 1; col++) {
+                        const x = col * brickW + offset;
+                        ctx.fillStyle = (row + col) % 3 === 0 ? 'rgba(0,0,0,0.15)' : 'rgba(255,200,150,0.06)';
+                        ctx.fillRect(x + 2, y + 2, brickW - 4, brickH - 4);
+                        ctx.fillStyle = 'rgba(220, 210, 200, 0.25)';
+                        ctx.fillRect(x, y, 2, brickH);
+                    }
+                }
+            } else if (type === 'stone') {
+                // Pedra medieval irregular
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+                ctx.lineWidth = 3;
+                for (let y = 0; y < 256; y += 42) {
+                    for (let x = 0; x < 256; x += 64) {
+                        const shift = (y / 42) % 2 === 0 ? 0 : 24;
+                        ctx.fillStyle = (x + y) % 84 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.12)';
+                        ctx.fillRect(x + shift, y, 60, 38);
+                        ctx.strokeRect(x + shift, y, 60, 38);
+                    }
+                }
+            } else if (type === 'wallpaper_vintage') {
+                // Papel de parede listrado floral vintage
+                ctx.fillStyle = 'rgba(255, 235, 190, 0.08)';
+                for (let x = 0; x < 256; x += 24) {
+                    ctx.fillRect(x, 0, 8, 256);
+                }
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+                for (let y = 16; y < 256; y += 32) {
+                    for (let x = 16; x < 256; x += 32) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (type === 'marble') {
+                // Mármore claro com veios suaves
+                ctx.strokeStyle = 'rgba(120, 120, 130, 0.18)';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 6; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * 45);
+                    ctx.bezierCurveTo(90, i * 45 + 30, 160, i * 45 - 25, 256, i * 45 + 15);
+                    ctx.stroke();
+                }
+            } else if (type === 'grass') {
+                // Jardim / Musgo
+                for (let i = 0; i < 900; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(163, 230, 53, 0.16)' : 'rgba(6, 78, 59, 0.25)';
+                    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 5);
+                }
+            } else if (type === 'cyberpunk') {
+                // Painéis metálicos neon
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(8, 8, 240, 240);
+                ctx.strokeRect(32, 32, 192, 192);
+                ctx.fillStyle = 'rgba(232, 121, 249, 0.18)';
+                ctx.fillRect(120, 0, 4, 256);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            textureCache[key] = tex;
+            return tex;
+        }
+
+        const surfacePresets = [
+            { id: 'wood_oak', label: 'Carvalho', color: '#8b5a2b' },
+            { id: 'wood_dark', label: 'Mogno', color: '#4a2e1b' },
+            { id: 'brick', label: 'Tijolo', color: '#8c3b2b' },
+            { id: 'stone', label: 'Pedra', color: '#646970' },
+            { id: 'wallpaper_vintage', label: 'Vintage', color: '#374c3c' },
+            { id: 'marble', label: 'Mármore', color: '#d6d3d1' },
+            { id: 'grass', label: 'Jardim', color: '#365314' },
+            { id: 'cyberpunk', label: 'Neon', color: '#1e1b4b' },
+        ];
+
+        // =========================================================================
+        // 3. CATÁLOGO COMPLETO DE ITENS POR ESTILOS (DO SIMPLES AO DETALHADO)
+        // =========================================================================
+        const categories = [
+            { id: 'all', name: 'Todos' },
+            { id: 'basico', name: 'Básico & Arquitetura' },
+            { id: 'biblioteca', name: 'Biblioteca & Estudo' },
+            { id: 'fantasia', name: 'Fantasia & Magia' },
+            { id: 'cafe', name: 'Café & Aconchego' },
+            { id: 'jardim', name: 'Jardim & Natureza' },
+            { id: 'iluminacao', name: 'Luzes & Detalhes' },
+        ];
+
+        const catalogItems = [
+            // --- BÁSICO & ARQUITETURA ---
+            {
+                id: 'tapete_simples',
+                name: 'Tapete Persa Redondo',
+                category: 'basico',
+                detail: 'Simples',
+                price: 60,
+                defaultY: 0.02,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><ellipse cx="32" cy="36" rx="24" ry="12" fill="#991b1b" stroke="#fbbf24" stroke-width="2"/><ellipse cx="32" cy="36" rx="16" ry="7" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="3 2"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.03, 32), new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.9 }));
+                    const ring = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.78, 32), new THREE.MeshStandardMaterial({ color: 0xd97706, side: THREE.DoubleSide }));
+                    ring.rotation.x = -Math.PI / 2;
+                    ring.position.y = 0.018;
+                    g.add(base, ring);
+                    return g;
+                }
+            },
+            {
+                id: 'prateleira_parede',
+                name: 'Prateleira de Madeira',
+                category: 'basico',
+                detail: 'Simples',
+                price: 80,
+                defaultY: 2.2,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="10" y="28" width="44" height="6" rx="2" fill="#92400e"/><path d="M16,34 L16,44 L24,34 Z M48,34 L48,44 L40,34 Z" fill="#451a03"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.45), woodMat);
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.35), woodMat);
+                    b1.position.set(-0.6, -0.15, -0.02);
+                    const b2 = b1.clone();
+                    b2.position.x = 0.6;
+                    g.add(board, b1, b2);
+                    return g;
+                }
+            },
+            {
+                id: 'escada_madeira',
+                name: 'Escada de Biblioteca',
+                category: 'basico',
+                detail: 'Detalhado',
+                price: 150,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><line x1="22" y1="10" x2="16" y2="56" stroke="#b45309" stroke-width="3"/><line x1="42" y1="10" x2="48" y2="56" stroke="#b45309" stroke-width="3"/><line x1="20" y1="20" x2="44" y2="20" stroke="#f59e0b" stroke-width="2.5"/><line x1="19" y1="32" x2="45" y2="32" stroke="#f59e0b" stroke-width="2.5"/><line x1="17" y1="44" x2="47" y2="44" stroke="#f59e0b" stroke-width="2.5"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+                    const railL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.2, 0.12), mat);
+                    railL.position.set(-0.35, 1.55, 0);
+                    railL.rotation.x = -0.15;
+                    const railR = railL.clone();
+                    railR.position.x = 0.35;
+                    g.add(railL, railR);
+                    for (let i = 0; i < 7; i++) {
+                        const step = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.14), mat);
+                        step.position.set(0, 0.35 + i * 0.42, -0.05 - i * 0.06);
+                        g.add(step);
+                    }
+                    return g;
+                }
+            },
+            {
+                id: 'arco_pedra',
+                name: 'Arco Arquitetônico',
+                category: 'basico',
+                detail: 'Detalhado',
+                price: 220,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><path d="M14,56 L14,26 A18,18 0 0,1 50,26 L50,56 L42,56 L42,26 A10,10 0 0,0 22,26 L22,56 Z" fill="#78716c" stroke="#44403c" stroke-width="2"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
+                    const colL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 0.35), stoneMat);
+                    colL.position.set(-1.1, 1.2, 0);
+                    const colR = colL.clone();
+                    colR.position.x = 1.1;
+                    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.18, 12, 24, Math.PI), stoneMat);
+                    arch.position.set(0, 2.35, 0);
+                    g.add(colL, colR, arch);
+                    return g;
+                }
+            },
+
+            // --- BIBLIOTECA & ESTUDO ---
+            {
+                id: 'pilha_livros',
+                name: 'Pilha de Livros Antigos',
+                category: 'biblioteca',
+                detail: 'Simples',
+                price: 75,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="14" y="42" width="36" height="8" rx="2" fill="#991b1b"/><rect x="16" y="34" width="32" height="8" rx="2" fill="#065f46"/><rect x="18" y="26" width="28" height="8" rx="2" fill="#b45309"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const colors = [0x991b1b, 0x065f46, 0x1e3a8a, 0xb45309];
+                    for (let i = 0; i < 4; i++) {
+                        const book = new THREE.Group();
+                        const cover = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.65 - i * 0.04, 0.12, 0.48 - i * 0.03),
+                            new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.7 })
+                        );
+                        const pages = new THREE.Mesh(
+                            new THREE.BoxGeometry(0.61 - i * 0.04, 0.09, 0.44 - i * 0.03),
+                            new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+                        );
+                        pages.position.x = 0.02;
+                        book.add(cover, pages);
+                        book.position.y = 0.06 + i * 0.12;
+                        book.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.18;
+                        g.add(book);
+                    }
+                    return g;
+                }
+            },
+            {
+                id: 'estante_alta',
+                name: 'Estante Repleta de Livros',
+                category: 'biblioteca',
+                detail: 'Detalhado',
+                price: 260,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="14" y="8" width="36" height="48" rx="2" fill="#451a03" stroke="#92400e" stroke-width="2"/><line x1="16" y1="22" x2="48" y2="22" stroke="#78350f" stroke-width="2"/><line x1="16" y1="36" x2="48" y2="36" stroke="#78350f" stroke-width="2"/><rect x="18" y="12" width="4" height="10" fill="#dc2626"/><rect x="23" y="13" width="4" height="9" fill="#f59e0b"/><rect x="28" y="11" width="5" height="11" fill="#10b981"/><rect x="20" y="25" width="4" height="11" fill="#3b82f6"/><rect x="26" y="26" width="5" height="10" fill="#a855f7"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const wood = new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.75 });
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 0.08), wood);
+                    back.position.set(0, 1.4, -0.22);
+                    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.48), wood);
+                    sideL.position.set(-0.66, 1.4, 0);
+                    const sideR = sideL.clone();
+                    sideR.position.x = 0.66;
+                    g.add(back, sideL, sideR);
+
+                    const bookPalette = [0x991b1b, 0x1e40af, 0x065f46, 0xb45309, 0x581c87, 0x9a3412];
+                    for (let shelf = 0; shelf < 5; shelf++) {
+                        const y = 0.1 + shelf * 0.65;
+                        const plank = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.06, 0.46), wood);
+                        plank.position.set(0, y, 0);
+                        g.add(plank);
+                        if (shelf < 4) {
+                            let curX = -0.56;
+                            while (curX < 0.5) {
+                                const bw = 0.07 + ((Math.abs(Math.sin(curX * 12 + shelf)) * 0.05));
+                                const bh = 0.42 + ((Math.abs(Math.cos(curX * 9)) * 0.12));
+                                const col = bookPalette[Math.floor(Math.abs(Math.sin(curX * 7 + shelf)) * bookPalette.length)];
+                                const bk = new THREE.Mesh(
+                                    new THREE.BoxGeometry(bw, bh, 0.34),
+                                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
+                                );
+                                bk.position.set(curX + bw / 2, y + 0.03 + bh / 2, 0.02);
+                                g.add(bk);
+                                curX += bw + 0.015;
+                            }
+                        }
+                    }
+                    return g;
+                }
+            },
+            {
+                id: 'escrivaninha_classica',
+                name: 'Escrivaninha de Mogno',
+                category: 'biblioteca',
+                detail: 'Detalhado',
+                price: 240,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="10" y="24" width="44" height="6" rx="1" fill="#78350f"/><rect x="14" y="30" width="12" height="22" fill="#451a03"/><rect x="38" y="30" width="12" height="22" fill="#451a03"/><circle cx="20" cy="37" r="1.5" fill="#fbbf24"/><circle cx="44" cy="37" r="1.5" fill="#fbbf24"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const deskMat = new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.5 });
+                    const top = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 0.85), deskMat);
+                    top.position.y = 0.95;
+                    const pedL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.9, 0.78), deskMat);
+                    pedL.position.set(-0.58, 0.45, 0);
+                    const pedR = pedL.clone();
+                    pedR.position.x = 0.58;
+                    // Folha de carta sobre a mesa
+                    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.01, 0.42), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                    paper.position.set(0, 1.005, 0.05);
+                    paper.rotation.y = 0.15;
+                    g.add(top, pedL, pedR, paper);
+                    return g;
+                }
+            },
+            {
+                id: 'globo_terrestre',
+                name: 'Globo Terrestre Antigo',
+                category: 'biblioteca',
+                detail: 'Detalhado',
+                price: 170,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="26" r="14" fill="#0284c7" stroke="#d97706" stroke-width="2"/><path d="M26,20 Q32,24 38,18 Q40,28 30,32 Z" fill="#65a30d"/><path d="M32,40 L32,52 M22,52 L42,52" stroke="#b45309" stroke-width="3" stroke-linecap="round"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7, roughness: 0.3 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 0.08, 20), brass);
+                    base.position.y = 0.04;
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 12), brass);
+                    stem.position.y = 0.28;
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 10, 24), brass);
+                    ring.position.y = 0.85;
+                    ring.rotation.z = 0.35;
+                    const sphere = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.36, 20, 20),
+                        new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 })
+                    );
+                    sphere.position.y = 0.85;
+                    g.add(base, stem, ring, sphere);
+                    return g;
+                }
+            },
+            {
+                id: 'abajur_esmeralda',
+                name: 'Abajur de Banqueiro LED',
+                category: 'biblioteca',
+                detail: 'Iluminado',
+                price: 210,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="24" r="18" fill="#10b981" opacity="0.25"/><path d="M20,26 Q32,14 44,26 Z" fill="#10b981"/><rect x="30" y="26" width="4" height="22" fill="#d97706"/><ellipse cx="32" cy="50" rx="12" ry="4" fill="#b45309"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7, roughness: 0.3 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.05, 16), brass);
+                    base.position.y = 0.025;
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 12), brass);
+                    pole.position.y = 0.28;
+                    const shade = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.12, 0.22, 0.16, 16, 1, false, 0, Math.PI),
+                        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9, roughness: 0.2 })
+                    );
+                    shade.rotation.z = Math.PI / 2;
+                    shade.rotation.y = Math.PI / 2;
+                    shade.position.set(0, 0.52, 0.04);
+
+                    const light = new THREE.PointLight(0x34d399, 1.4, 4.5);
+                    light.position.set(0, 0.45, 0.15);
+                    light.userData.baseIntensity = 1.4;
+                    g.add(base, pole, shade, light);
+                    return g;
+                }
+            },
+
+            // --- FANTASIA & MAGIA ---
+            {
+                id: 'caldeirao_magico',
+                name: 'Caldeirão Borbulhante',
+                category: 'fantasia',
+                detail: 'Iluminado',
+                price: 290,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="24" r="16" fill="#22c55e" opacity="0.25"/><path d="M18,28 C16,46 22,52 32,52 C42,52 48,46 46,28 Z" fill="#18181b"/><ellipse cx="32" cy="28" rx="14" ry="4" fill="#4ade80"/><circle cx="28" cy="18" r="3" fill="#86efac"/><circle cx="36" cy="14" r="2" fill="#4ade80"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const iron = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.5 });
+                    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 20, 16), iron);
+                    pot.position.y = 0.42;
+                    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 24), iron);
+                    rim.rotation.x = Math.PI / 2;
+                    rim.position.y = 0.72;
+                    const brew = new THREE.Mesh(
+                        new THREE.CircleGeometry(0.35, 20),
+                        new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 1.5 })
+                    );
+                    brew.rotation.x = -Math.PI / 2;
+                    brew.position.y = 0.73;
+
+                    const light = new THREE.PointLight(0x4ade80, 1.8, 5);
+                    light.position.set(0, 0.95, 0);
+                    light.userData.baseIntensity = 1.8;
+                    g.add(pot, rim, brew, light);
+                    return g;
+                }
+            },
+            {
+                id: 'cristal_flutuante',
+                name: 'Cristal Arcano Brilhante',
+                category: 'fantasia',
+                detail: 'Iluminado',
+                price: 250,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="30" r="18" fill="#a855f7" opacity="0.28"/><polygon points="32,10 42,28 32,48 22,28" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.5"/><ellipse cx="32" cy="54" rx="12" ry="3" fill="#475569"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.25, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+                    ped.position.y = 0.125;
+                    const crystal = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.32, 0),
+                        new THREE.MeshStandardMaterial({ color: 0xd8b4fe, emissive: 0x9333ea, emissiveIntensity: 1.4, roughness: 0.1 })
+                    );
+                    crystal.scale.set(0.75, 1.45, 0.75);
+                    crystal.position.y = 0.85;
+                    const light = new THREE.PointLight(0xc084fc, 1.6, 5);
+                    light.position.y = 0.85;
+                    light.userData.baseIntensity = 1.6;
+                    g.add(ped, crystal, light);
+                    return g;
+                }
+            },
+            {
+                id: 'vassoura_magica',
+                name: 'Vassoura Voadora',
+                category: 'fantasia',
+                detail: 'Simples',
+                price: 110,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><line x1="44" y1="10" x2="24" y2="42" stroke="#92400e" stroke-width="3.5" stroke-linecap="round"/><path d="M24,42 L14,54 L28,56 L26,43 Z" fill="#eab308"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.8, 10), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                    stick.position.y = 0.95;
+                    stick.rotation.z = 0.18;
+                    const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 14), new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.9 }));
+                    bristles.position.set(0.14, 0.28, 0);
+                    bristles.rotation.z = 0.18;
+                    g.add(stick, bristles);
+                    return g;
+                }
+            },
+            {
+                id: 'estante_pocoes',
+                name: 'Prateleira de Poções LED',
+                category: 'fantasia',
+                detail: 'Iluminado',
+                price: 310,
+                defaultY: 1.8,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="10" y="38" width="44" height="5" fill="#451a03"/><circle cx="20" cy="30" r="6" fill="#ef4444"/><circle cx="32" cy="29" r="7" fill="#38bdf8"/><circle cx="44" cy="31" r="5" fill="#a855f7"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.07, 0.35), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                    g.add(shelf);
+                    const potions = [
+                        { x: -0.42, c: 0xef4444, r: 0.12 },
+                        { x: -0.12, c: 0x38bdf8, r: 0.14 },
+                        { x: 0.18,  c: 0xa855f7, r: 0.11 },
+                        { x: 0.45,  c: 0xfacc15, r: 0.12 },
+                    ];
+                    potions.forEach(p => {
+                        const flask = new THREE.Mesh(
+                            new THREE.SphereGeometry(p.r, 14, 14),
+                            new THREE.MeshStandardMaterial({ color: p.c, emissive: p.c, emissiveIntensity: 1.1, roughness: 0.15 })
+                        );
+                        flask.position.set(p.x, 0.035 + p.r, 0);
+                        g.add(flask);
+                    });
+                    const light = new THREE.PointLight(0x7dd3fc, 1.3, 4);
+                    light.position.set(0, 0.35, 0.15);
+                    light.userData.baseIntensity = 1.3;
+                    g.add(light);
+                    return g;
+                }
+            },
+
+            // --- CAFÉ & ACONCHEGO ---
+            {
+                id: 'lareira_acesa',
+                name: 'Lareira de Tijolos Acesa',
+                category: 'cafe',
+                detail: 'Iluminado',
+                price: 360,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="12" y="16" width="40" height="40" rx="2" fill="#7c2d12"/><rect x="8" y="12" width="48" height="6" rx="1" fill="#451a03"/><path d="M22,56 L22,34 A10,10 0 0,1 42,34 L42,56 Z" fill="#18181b"/><path d="M32,34 Q38,44 32,52 Q26,44 32,34 Z" fill="#f97316"/><path d="M32,40 Q35,46 32,52 Q29,46 32,40 Z" fill="#fde047"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const brick = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 });
+                    const wood = new THREE.MeshStandardMaterial({ color: 0x3b1c0e, roughness: 0.6 });
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.55, 0.55), brick);
+                    body.position.y = 0.775;
+                    const mantel = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.12, 0.68), wood);
+                    mantel.position.y = 1.58;
+                    const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.25), new THREE.MeshStandardMaterial({ color: 0x09090b }));
+                    firebox.position.set(0, 0.42, 0.18);
+                    const flame = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.24, 0.45, 10),
+                        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf59e0b, emissiveIntensity: 2.0 })
+                    );
+                    flame.position.set(0, 0.32, 0.22);
+
+                    const light = new THREE.PointLight(0xf97316, 2.2, 6);
+                    light.position.set(0, 0.55, 0.48);
+                    light.userData.baseIntensity = 2.2;
+                    g.add(body, mantel, firebox, flame, light);
+                    return g;
+                }
+            },
+            {
+                id: 'poltrona_couro',
+                name: 'Poltrona de Leitura',
+                category: 'cafe',
+                detail: 'Detalhado',
+                price: 230,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="16" y="14" width="32" height="24" rx="6" fill="#78350f"/><rect x="12" y="28" width="40" height="18" rx="4" fill="#92400e"/><rect x="18" y="46" width="4" height="8" fill="#1c1917"/><rect x="42" y="46" width="4" height="8" fill="#1c1917"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const leather = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 });
+                    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.35, 0.9), leather);
+                    seat.position.y = 0.28;
+                    const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.22), leather);
+                    back.position.set(0, 0.72, -0.34);
+                    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.88), leather);
+                    armL.position.set(-0.45, 0.42, 0);
+                    const armR = armL.clone();
+                    armR.position.x = 0.45;
+                    g.add(seat, back, armL, armR);
+                    return g;
+                }
+            },
+            {
+                id: 'gato_dormindo',
+                name: 'Gato Dormindo Enrolado',
+                category: 'cafe',
+                detail: 'Simples',
+                price: 120,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><ellipse cx="32" cy="40" rx="16" ry="10" fill="#f97316"/><circle cx="24" cy="34" r="7" fill="#fb923c"/><polygon points="19,29 20,23 23,28" fill="#ea580c"/><polygon points="29,29 28,23 25,28" fill="#ea580c"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const fur = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.85 });
+                    const body = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), fur);
+                    body.scale.set(1.2, 0.65, 1);
+                    body.position.y = 0.14;
+                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), fur);
+                    head.position.set(-0.18, 0.22, 0.08);
+                    const ear1 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 4), fur);
+                    ear1.position.set(-0.22, 0.35, 0.04);
+                    const ear2 = ear1.clone();
+                    ear2.position.z = 0.12;
+                    g.add(body, head, ear1, ear2);
+                    return g;
+                }
+            },
+            {
+                id: 'quadro_parede',
+                name: 'Quadro Paisagem Dourada',
+                category: 'cafe',
+                detail: 'Simples',
+                price: 95,
+                defaultY: 2.3,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="14" y="14" width="36" height="28" rx="2" fill="#1e3a8a" stroke="#d97706" stroke-width="4"/><circle cx="38" cy="22" r="4" fill="#fde047"/><polygon points="16,40 28,26 38,40" fill="#15803d"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.06), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.6 }));
+                    const art = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.58, 0.07), new THREE.MeshStandardMaterial({ color: 0x1e3a8a }));
+                    g.add(frame, art);
+                    return g;
+                }
+            },
+
+            // --- JARDIM & NATUREZA ---
+            {
+                id: 'cerejeira_flor',
+                name: 'Árvore Cerejeira em Flor',
+                category: 'jardim',
+                detail: 'Detalhado',
+                price: 340,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><path d="M32,54 L32,32 M32,38 L22,28 M32,35 L42,26" stroke="#451a03" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="22" r="14" fill="#f472b6"/><circle cx="22" cy="26" r="10" fill="#f9a8d4"/><circle cx="42" cy="25" r="10" fill="#ec4899"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 1.4, 10), trunkMat);
+                    trunk.position.y = 0.7;
+                    g.add(trunk);
+
+                    const blossomColors = [0xf472b6, 0xf9a8d4, 0xec4899];
+                    const puffs = [
+                        { x: 0, y: 1.65, z: 0, r: 0.65 },
+                        { x: -0.45, y: 1.42, z: 0.2, r: 0.48 },
+                        { x: 0.45, y: 1.45, z: -0.15, r: 0.5 },
+                        { x: 0.1, y: 1.5, z: 0.42, r: 0.44 },
+                    ];
+                    puffs.forEach((p, idx) => {
+                        const foliage = new THREE.Mesh(
+                            new THREE.DodecahedronGeometry(p.r, 1),
+                            new THREE.MeshStandardMaterial({ color: blossomColors[idx % 3], roughness: 0.8 })
+                        );
+                        foliage.position.set(p.x, p.y, p.z);
+                        g.add(foliage);
+                    });
+                    return g;
+                }
+            },
+            {
+                id: 'lanterna_japonesa',
+                name: 'Lanterna de Pedra Toro',
+                category: 'jardim',
+                detail: 'Iluminado',
+                price: 220,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><polygon points="32,12 46,22 18,22" fill="#78716c"/><rect x="24" y="22" width="16" height="12" fill="#fef08a"/><rect x="28" y="34" width="8" height="16" fill="#57534e"/><rect x="20" y="50" width="24" height="5" fill="#78716c"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const stone = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+                    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), stone);
+                    base.position.y = 0.06;
+                    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.55, 8), stone);
+                    pillar.position.y = 0.38;
+                    const lanternCore = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.26, 0.26, 0.26),
+                        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.5 })
+                    );
+                    lanternCore.position.y = 0.78;
+                    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.22, 6), stone);
+                    roof.position.y = 1.02;
+
+                    const light = new THREE.PointLight(0xfbbf24, 1.5, 4.5);
+                    light.position.y = 0.78;
+                    light.userData.baseIntensity = 1.5;
+                    g.add(base, pillar, lanternCore, roof, light);
+                    return g;
+                }
+            },
+            {
+                id: 'vaso_planta',
+                name: 'Vaso de Samambaia',
+                category: 'jardim',
+                detail: 'Simples',
+                price: 85,
+                defaultY: 0,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><polygon points="22,36 42,36 38,54 26,54" fill="#c2410c"/><circle cx="32" cy="28" r="12" fill="#16a34a"/><circle cx="24" cy="30" r="8" fill="#22c55e"/><circle cx="40" cy="30" r="8" fill="#15803d"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.32, 14), new THREE.MeshStandardMaterial({ color: 0xc2410c }));
+                    pot.position.y = 0.16;
+                    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                    bush.position.y = 0.42;
+                    g.add(pot, bush);
+                    return g;
+                }
+            },
+
+            // --- ILUMINAÇÃO & DETALHES FINOS ---
+            {
+                id: 'varal_leds',
+                name: 'Varal de Micro-LEDs Quentes',
+                category: 'iluminacao',
+                detail: 'Iluminado',
+                price: 190,
+                defaultY: 3.1,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><path d="M8,18 Q32,34 56,18" fill="none" stroke="#78350f" stroke-width="2"/><circle cx="16" cy="23" r="3" fill="#fde047"/><circle cx="26" cy="27" r="3" fill="#fbbf24"/><circle cx="38" cy="27" r="3" fill="#fde047"/><circle cx="48" cy="23" r="3" fill="#fbbf24"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfbbf24, emissiveIntensity: 2.2 });
+                    for (let i = -3; i <= 3; i++) {
+                        const x = i * 0.35;
+                        const sag = -Math.cos((i / 3) * (Math.PI / 2)) * 0.25;
+                        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), bulbMat);
+                        bulb.position.set(x, sag, 0);
+                        g.add(bulb);
+                    }
+                    const light = new THREE.PointLight(0xfbbf24, 1.8, 6);
+                    light.position.set(0, -0.2, 0);
+                    light.userData.baseIntensity = 1.8;
+                    g.add(light);
+                    return g;
+                }
+            },
+            {
+                id: 'castical_vela',
+                name: 'Castiçal Dourado com Vela',
+                category: 'iluminacao',
+                detail: 'Iluminado',
+                price: 130,
+                defaultY: 0,
+                hasLight: true,
+                svg: `<svg viewBox="0 0 64 64" class="w-full h-full"><rect x="29" y="24" width="6" height="18" fill="#fef3c7"/><path d="M32,14 Q36,20 32,24 Q28,20 32,14 Z" fill="#f59e0b"/><path d="M24,42 L40,42 M32,42 L32,52 M22,52 L42,52" stroke="#d97706" stroke-width="3"/></svg>`,
+                build3D: () => {
+                    const g = new THREE.Group();
+                    const gold = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.7 });
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.05, 14), gold);
+                    base.position.y = 0.025;
+                    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.32, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                    candle.position.y = 0.21;
+                    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 2 }));
+                    flame.position.y = 0.41;
+                    const light = new THREE.PointLight(0xfbbf24, 1.2, 3.5);
+                    light.position.y = 0.46;
+                    light.userData.baseIntensity = 1.2;
+                    g.add(base, candle, flame, light);
+                    return g;
+                }
+            }
+        ];
+
+        // =========================================================================
+        // 4. MOTOR 3D THREE.JS (SALA DO BOOK NOOK, CÂMERA ORBITAL E INTERAÇÃO)
+        // =========================================================================
+        let scene, camera, renderer, raycaster, mouse;
+        let roomGroup, shelfBooksGroup, ceilingMesh;
+        const wallMeshes = {}; // floor, back, left, right
+        let ambientLight, dirLight;
+
+        // Dimensões internas da caixa do Book Nook (unidades 3D)
+        const NOOK_W = 3.2;  // Largura (abertura frontal)
+        const NOOK_H = 4.4;  // Altura
+        const NOOK_D = 4.0;  // Profundidade
+
+        // Controle Orbital Manual Suave + Arraste de Objetos
+        const orbit = {
+            theta: 0.38,
+            phi: 1.18,
+            radius: 8.2,
+            target: new THREE.Vector3(0, 1.8, 0),
+            isOrbiting: false,
+            isDraggingObj: false,
+            prevMouse: { x: 0, y: 0 },
+            dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+        };
+
+        let selectedObject = null;
+        let selectionBoxHelper = null;
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xEDEAE2);
+            scene.fog = new THREE.FogExp2(0xEDEAE2, 0.02);
+
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+            updateCameraPosition();
+
+            // preserveDrawingBuffer: true é obrigatório para capturar a foto PNG do WebGL
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                preserveDrawingBuffer: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Iluminação Base da Cena
+            ambientLight = new THREE.AmbientLight(0xfffaf0, 0.72);
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(4, 9, 6);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            // Construir a Caixa Vazia do Book Nook
+            buildEmptyBookNookRoom();
+
+            // Helper de Seleção em Carvão Escuro para alto contraste no fundo claro
+            selectionBoxHelper = new THREE.BoxHelper(new THREE.Mesh(), 0x141413);
+            selectionBoxHelper.visible = false;
+            scene.add(selectionBoxHelper);
+
+            // Raycaster & Eventos
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            setupViewportEvents(container);
+            window.addEventListener('resize', onWindowResize);
+
+            applyLightingMode(false);
+            animate();
+        }
+
+        function updateCameraPosition() {
+            const x = orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+            const y = orbit.target.y + orbit.radius * Math.cos(orbit.phi);
+            const z = orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+            camera.position.set(x, y, z);
+            camera.lookAt(orbit.target);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function setupViewportEvents(container) {
+            let pinchStartDist = 0;
+            let pinchStartRadius = orbit.radius;
+            let pointerDownPos = { x: 0, y: 0 };
+
+            function updateMouseNDC(clientX, clientY) {
+                const rect = container.getBoundingClientRect();
+                mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            }
+
+            function findPlacedRoot(obj) {
+                let cur = obj;
+                while (cur) {
+                    if (state.placedObjects.includes(cur)) return cur;
+                    cur = cur.parent;
+                }
+                return null;
+            }
+
+            function handlePointerDown(clientX, clientY) {
+                pointerDownPos = { x: clientX, y: clientY };
+                orbit.prevMouse = { x: clientX, y: clientY };
+                updateMouseNDC(clientX, clientY);
+                raycaster.setFromCamera(mouse, camera);
+
+                const objHits = raycaster.intersectObjects(state.placedObjects, true);
+                if (objHits.length > 0) {
+                    const rootObj = findPlacedRoot(objHits[0].object);
+                    if (rootObj) {
+                        selectPlacedObject(rootObj);
+                        orbit.isDraggingObj = true;
+                        orbit.dragPlane.set(new THREE.Vector3(0, 1, 0), -rootObj.position.y);
+                        return;
+                    }
+                }
+                orbit.isOrbiting = true;
+            }
+
+            function handlePointerMove(clientX, clientY) {
+                if (orbit.isDraggingObj && selectedObject) {
+                    updateMouseNDC(clientX, clientY);
+                    raycaster.setFromCamera(mouse, camera);
+                    const intersectPt = new THREE.Vector3();
+                    if (raycaster.ray.intersectPlane(orbit.dragPlane, intersectPt)) {
+                        const pad = 0.25;
+                        selectedObject.position.x = THREE.MathUtils.clamp(intersectPt.x, -NOOK_W / 2 + pad, NOOK_W / 2 - pad);
+                        selectedObject.position.z = THREE.MathUtils.clamp(intersectPt.z, -NOOK_D / 2 + pad, NOOK_D / 2 - pad);
+                        selectionBoxHelper.update();
+                    }
+                    return;
+                }
+
+                if (orbit.isOrbiting) {
+                    const dx = clientX - orbit.prevMouse.x;
+                    const dy = clientY - orbit.prevMouse.y;
+                    orbit.prevMouse = { x: clientX, y: clientY };
+
+                    orbit.theta -= dx * 0.008;
+                    orbit.phi = THREE.MathUtils.clamp(orbit.phi - dy * 0.008, 0.14, 1.52);
+                    updateCameraPosition();
+                }
+            }
+
+            function handlePointerUp(clientX, clientY) {
+                const movedDist = Math.hypot(clientX - pointerDownPos.x, clientY - pointerDownPos.y);
+                if (movedDist < 6 && !orbit.isDraggingObj) {
+                    updateMouseNDC(clientX, clientY);
+                    raycaster.setFromCamera(mouse, camera);
+                    const surfaceList = Object.values(wallMeshes);
+                    const surfHits = raycaster.intersectObjects(surfaceList, false);
+                    if (surfHits.length > 0 && surfHits[0].object.userData.surfaceType) {
+                        selectSurface(surfHits[0].object.userData.surfaceType, true);
+                        deselectObject();
+                    }
+                }
+                orbit.isOrbiting = false;
+                orbit.isDraggingObj = false;
+            }
+
+            // Mouse Desktop
+            container.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                handlePointerDown(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!orbit.isOrbiting && !orbit.isDraggingObj) return;
+                handlePointerMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', (e) => {
+                if (!orbit.isOrbiting && !orbit.isDraggingObj) return;
+                handlePointerUp(e.clientX, e.clientY);
+            });
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.005, 4.2, 14.5);
+                updateCameraPosition();
+            }, { passive: false });
+
+            // Touch Mobile (Bloqueia totalmente o scroll/bounce da página ao interagir no 3D)
+            container.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1) {
+                    handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+                } else if (e.touches.length === 2) {
+                    orbit.isOrbiting = false;
+                    orbit.isDraggingObj = false;
+                    pinchStartDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    pinchStartRadius = orbit.radius;
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1) {
+                    handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                } else if (e.touches.length === 2 && pinchStartDist > 0) {
+                    const curDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    const scale = pinchStartDist / curDist;
+                    orbit.radius = THREE.MathUtils.clamp(pinchStartRadius * scale, 4.2, 14.5);
+                    updateCameraPosition();
+                }
+            }, { passive: false });
+
+            container.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                if (e.changedTouches.length > 0 && e.touches.length === 0) {
+                    handlePointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+                }
+                if (e.touches.length < 2) {
+                    pinchStartDist = 0;
+                }
+            }, { passive: false });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // =========================================================================
+        // 5. CONSTRUÇÃO DA SALA VAZIA, PAREDES, TETO E ESTANTE EXTERNA
+        // =========================================================================
+        function buildEmptyBookNookRoom() {
+            roomGroup = new THREE.Group();
+            scene.add(roomGroup);
+
+            const wallThickness = 0.14;
+
+            // Piso / Planta Baixa
+            const floorGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, wallThickness, NOOK_D + wallThickness);
+            const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+            const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+            floorMesh.position.set(0, -wallThickness / 2, 0);
+            floorMesh.receiveShadow = true;
+            floorMesh.userData.surfaceType = 'floor';
+            wallMeshes.floor = floorMesh;
+            roomGroup.add(floorMesh);
+
+            // Parede do Fundo
+            const backGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, NOOK_H, wallThickness);
+            const backMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+            const backMesh = new THREE.Mesh(backGeo, backMat);
+            backMesh.position.set(0, NOOK_H / 2, -NOOK_D / 2 - wallThickness / 2);
+            backMesh.receiveShadow = true;
+            backMesh.castShadow = true;
+            backMesh.userData.surfaceType = 'back';
+            wallMeshes.back = backMesh;
+            roomGroup.add(backMesh);
+
+            // Parede Esquerda
+            const sideGeo = new THREE.BoxGeometry(wallThickness, NOOK_H, NOOK_D);
+            const leftMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+            const leftMesh = new THREE.Mesh(sideGeo, leftMat);
+            leftMesh.position.set(-NOOK_W / 2 - wallThickness / 2, NOOK_H / 2, 0);
+            leftMesh.receiveShadow = true;
+            leftMesh.castShadow = true;
+            leftMesh.userData.surfaceType = 'left';
+            wallMeshes.left = leftMesh;
+            roomGroup.add(leftMesh);
+
+            // Parede Direita
+            const rightMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+            const rightMesh = new THREE.Mesh(sideGeo, rightMat);
+            rightMesh.position.set(NOOK_W / 2 + wallThickness / 2, NOOK_H / 2, 0);
+            rightMesh.receiveShadow = true;
+            rightMesh.castShadow = true;
+            rightMesh.userData.surfaceType = 'right';
+            wallMeshes.right = rightMesh;
+            roomGroup.add(rightMesh);
+
+            // Teto Removível
+            const ceilGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, wallThickness, NOOK_D + wallThickness);
+            const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.7 });
+            ceilingMesh = new THREE.Mesh(ceilGeo, ceilMat);
+            ceilingMesh.position.set(0, NOOK_H + wallThickness / 2, 0);
+            ceilingMesh.visible = state.ceilingVisible;
+            roomGroup.add(ceilingMesh);
+
+            // Grade discreta de Planta Baixa no Piso
+            const gridHelper = new THREE.GridHelper(Math.min(NOOK_W, NOOK_D) - 0.1, 8, 0x141414, 0x141414);
+            gridHelper.position.y = 0.005;
+            gridHelper.material.opacity = 0.12;
+            gridHelper.material.transparent = true;
+            roomGroup.add(gridHelper);
+
+            // Livros Laterais (Modo "Na Estante")
+            buildBookshelfContext();
+
+            // Aplicar texturas iniciais
+            Object.keys(wallMeshes).forEach(k => updateSurfaceAppearance(k));
+        }
+
+        function buildBookshelfContext() {
+            shelfBooksGroup = new THREE.Group();
+            shelfBooksGroup.visible = state.bookshelfVisible;
+
+            const shelfMat = new THREE.MeshStandardMaterial({ color: 0x2b1810, roughness: 0.7 });
+            const bottomPlank = new THREE.Mesh(new THREE.BoxGeometry(11, 0.25, 4.6), shelfMat);
+            bottomPlank.position.set(0, -0.26, 0);
+            const topPlank = new THREE.Mesh(new THREE.BoxGeometry(11, 0.25, 4.6), shelfMat);
+            topPlank.position.set(0, NOOK_H + 0.26, 0);
+            shelfBooksGroup.add(bottomPlank, topPlank);
+
+            const bookColors = [0x7f1d1d, 0x1e3a8a, 0x14532d, 0x78350f, 0x3b0764, 0x3f3f46];
+            [-1, 1].forEach(side => {
+                let offset = NOOK_W / 2 + 0.25;
+                for (let i = 0; i < 6; i++) {
+                    const bw = 0.36 + (i % 3) * 0.08;
+                    const bh = 3.6 + (i % 2) * 0.45;
+                    const bd = 3.5 + (i % 2) * 0.2;
+                    const book = new THREE.Mesh(
+                        new THREE.BoxGeometry(bw, bh, bd),
+                        new THREE.MeshStandardMaterial({ color: bookColors[(i + (side > 0 ? 2 : 0)) % bookColors.length], roughness: 0.65 })
+                    );
+                    book.position.set(side * (offset + bw / 2), bh / 2 - 0.14, 0.1);
+                    book.castShadow = true;
+                    book.receiveShadow = true;
+                    shelfBooksGroup.add(book);
+                    offset += bw + 0.03;
+                }
+            });
+
+            scene.add(shelfBooksGroup);
+        }
+
+        function updateSurfaceAppearance(surfaceKey) {
+            const mesh = wallMeshes[surfaceKey];
+            const cfg = state.surfaces[surfaceKey];
+            if (!mesh || !cfg) return;
+            mesh.material.map = getProceduralTexture(cfg.texture, cfg.color);
+            mesh.material.needsUpdate = true;
+        }
+
+        // =========================================================================
+        // 6. CONTROLES DE CÂMERA, PAINEL DE PAREDES E ILUMINAÇÃO
+        // =========================================================================
+        function setCameraPreset(preset) {
+            if (preset === 'perspective') {
+                orbit.theta = 0.38;
+                orbit.phi = 1.18;
+                orbit.radius = 8.2;
+                orbit.target.set(0, 1.8, 0);
+            } else if (preset === 'top') {
+                orbit.theta = 0.001;
+                orbit.phi = 0.15;
+                orbit.radius = 8.8;
+                orbit.target.set(0, 0.4, 0);
+            } else if (preset === 'front') {
+                orbit.theta = 0;
+                orbit.phi = Math.PI / 2;
+                orbit.radius = 7.6;
+                orbit.target.set(0, 2.0, 0);
+            }
+            updateCameraPosition();
+
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                const isActive = btn.id === `cam-${preset}`;
+                btn.className = isActive
+                    ? 'cam-btn px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
+                    : 'cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
+            });
+        }
+
+        function toggleBookshelfContext() {
+            state.bookshelfVisible = !state.bookshelfVisible;
+            if (shelfBooksGroup) shelfBooksGroup.visible = state.bookshelfVisible;
+
+            const btn = document.getElementById('btn-bookshelf');
+            if (btn) {
+                btn.className = state.bookshelfVisible
+                    ? 'px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
+                    : 'px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
+            }
+            showToast(state.bookshelfVisible ? 'Encaixado entre livros da estante!' : 'Visão isolada do Book Nook');
+        }
+
+        function toggleStructurePanel() {
+            state.structureMinimized = !state.structureMinimized;
+            const body = document.getElementById('structure-panel-body');
+            const chevron = document.getElementById('structure-chevron');
+            if (state.structureMinimized) {
+                body.classList.add('hidden');
+                chevron.style.transform = 'rotate(180deg)';
+            } else {
+                body.classList.remove('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function selectSurface(surfaceKey, notify = false) {
+            state.selectedSurface = surfaceKey;
+            const names = {
+                floor: 'Piso',
+                back: 'Fundo',
+                left: 'Parede Esq.',
+                right: 'Parede Dir.'
+            };
+            const badge = document.getElementById('structure-active-badge');
+            if (badge) badge.textContent = names[surfaceKey] || 'Piso';
+
+            document.querySelectorAll('.surf-btn').forEach(btn => {
+                const active = btn.dataset.surf === surfaceKey;
+                btn.className = active
+                    ? 'surf-btn px-2.5 py-1 rounded-full text-[11px] bg-ink-900 text-white font-semibold cursor-pointer'
+                    : 'surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer';
+            });
+
+            renderTextureSwatches();
+            if (notify) showToast(`Editando: ${names[surfaceKey]}`);
+        }
+
+        function toggleCeiling() {
+            state.ceilingVisible = !state.ceilingVisible;
+            if (ceilingMesh) ceilingMesh.visible = state.ceilingVisible;
+            const btn = document.getElementById('btn-ceiling');
+            if (btn) {
+                btn.textContent = `Teto: ${state.ceilingVisible ? 'On' : 'Off'}`;
+                btn.className = state.ceilingVisible
+                    ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink-900 text-white cursor-pointer'
+                    : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer';
+            }
+        }
+
+        function applySurfacePreset(textureId, colorHex) {
+            const surf = state.selectedSurface;
+            state.surfaces[surf] = { texture: textureId, color: colorHex };
+            updateSurfaceAppearance(surf);
+            renderTextureSwatches();
+        }
+
+        function applySurfaceCustomColor(colorHex) {
+            const surf = state.selectedSurface;
+            state.surfaces[surf].color = colorHex;
+            updateSurfaceAppearance(surf);
+        }
+
+        function renderTextureSwatches() {
+            const container = document.getElementById('texture-swatches');
+            if (!container) return;
+            const currentCfg = state.surfaces[state.selectedSurface];
+
+            const swatchesHtml = surfacePresets.map(p => {
+                const isSelected = currentCfg.texture === p.id && currentCfg.color.toLowerCase() === p.color.toLowerCase();
+                return `
+                    <button type="button" onclick="applySurfacePreset('${p.id}', '${p.color}')"
+                        class="shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] border transition-all cursor-pointer ${
+                            isSelected ? 'border-ink-900 bg-canvas-200 font-bold text-ink-900' : 'border-canvas-300 bg-white text-ink-600 hover:text-ink-900'
+                        }" title="${p.label}">
+                        <span class="w-3 h-3 rounded-full border border-black/20" style="background-color: ${p.color}"></span>
+                        <span>${p.label}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const colorPickerHtml = `
+                <label class="shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-[11px] border border-canvas-300 bg-white text-ink-600 hover:text-ink-900 cursor-pointer" title="Cor Personalizada">
+                    <input type="color" value="${currentCfg.color}" oninput="applySurfaceCustomColor(this.value)" class="w-3.5 h-3.5 border-0 p-0 bg-transparent cursor-pointer">
+                    <span>Cor</span>
+                </label>
+            `;
+
+            container.innerHTML = swatchesHtml + colorPickerHtml;
+        }
+
+        function cycleLightingMode() {
+            const order = ['day', 'sunset', 'night'];
+            const nextIdx = (order.indexOf(state.lightingMode) + 1) % order.length;
+            state.lightingMode = order[nextIdx];
+            applyLightingMode(true);
+        }
+
+        function applyLightingMode(notify = true) {
+            const labels = {
+                day: 'Luz do Dia na Biblioteca',
+                sunset: 'Entardecer Dourado',
+                night: 'Modo Noturno (LEDs Intensos)'
+            };
+            if (state.lightingMode === 'day') {
+                scene.background.setHex(0xEDEAE2);
+                scene.fog.color.setHex(0xEDEAE2);
+                ambientLight.intensity = 0.78;
+                dirLight.color.setHex(0xffffff);
+                dirLight.intensity = 0.85;
+            } else if (state.lightingMode === 'sunset') {
+                scene.background.setHex(0xE8DFD1);
+                scene.fog.color.setHex(0xE8DFD1);
+                ambientLight.intensity = 0.58;
+                dirLight.color.setHex(0xffb74d);
+                dirLight.intensity = 0.82;
+            } else {
+                scene.background.setHex(0x181818);
+                scene.fog.color.setHex(0x181818);
+                ambientLight.intensity = 0.34;
+                dirLight.color.setHex(0xfff3e0);
+                dirLight.intensity = 0.42;
+            }
+
+            // Atualiza também luzes pontuais dos itens iluminados na cena se existirem
+            if (state.placedObjects) {
+                state.placedObjects.forEach(obj => {
+                    obj.traverse(child => {
+                        if (child.isPointLight && child.userData && child.userData.baseIntensity !== undefined) {
+                            const mult = state.lightingMode === 'night' ? 1.3 : (state.lightingMode === 'sunset' ? 1.1 : 0.8);
+                            child.intensity = child.userData.baseIntensity * mult;
+                        }
+                    });
+                });
+            }
+
+            if (notify) showToast(labels[state.lightingMode]);
+        }
+
+        // =========================================================================
+        // 6.5. EXPORTAÇÃO DE IMAGEM PNG PARA COMPARTILHAMENTO
+        // =========================================================================
+        function downloadBookNookImage() {
+            // Oculta temporariamente o box de seleção para a foto ficar limpa
+            const wasHelperVisible = selectionBoxHelper.visible;
+            selectionBoxHelper.visible = false;
+
+            // Renderiza o frame limpo
+            renderer.render(scene, camera);
+
+            try {
+                const webglDataUrl = renderer.domElement.toDataURL('image/png');
+                const img = new Image();
+                img.onload = () => {
+                    // Cria um canvas editorial com moldura e assinatura discreta
+                    const pad = 28;
+                    const footerH = 54;
+                    const exportCanvas = document.createElement('canvas');
+                    exportCanvas.width = img.width + pad * 2;
+                    exportCanvas.height = img.height + pad + footerH;
+                    const ctx = exportCanvas.getContext('2d');
+
+                    // Fundo Off-White Editorial (#F7F5F0)
+                    ctx.fillStyle = '#F7F5F0';
+                    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+                    // Desenha o render 3D
+                    ctx.drawImage(img, pad, pad);
+
+                    // Borda sutil ao redor do diorama (#DFDCD2)
+                    ctx.strokeStyle = '#DFDCD2';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(pad, pad, img.width, img.height);
+
+                    // Rodapé Editorial
+                    ctx.fillStyle = '#141414';
+                    ctx.font = 'bold 18px "Plus Jakarta Sans", Inter, sans-serif';
+                    ctx.fillText('Book Nook 3D', pad, img.height + pad + 34);
+
+                    ctx.fillStyle = '#6E6C66';
+                    ctx.font = '500 14px Inter, sans-serif';
+                    const rightText = 'Poefo Library';
+                    const textWidth = ctx.measureText(rightText).width;
+                    ctx.fillText(rightText, exportCanvas.width - pad - textWidth, img.height + pad + 34);
+
+                    // Dispara o download automático
+                    const link = document.createElement('a');
+                    link.download = `meu-book-nook-${Date.now().toString().slice(-4)}.png`;
+                    link.href = exportCanvas.toDataURL('image/png');
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    showToast('Poefo Library diz: Foto do seu Book Nook baixada com sucesso!');
+                };
+                img.src = webglDataUrl;
+            } catch (err) {
+                showToast('Não foi possível exportar a imagem.');
+            } finally {
+                selectionBoxHelper.visible = wasHelperVisible;
+                renderer.render(scene, camera);
+            }
+        }
+
+        // =========================================================================
+        // 7. GESTÃO DE OBJETOS 3D NA CENA (ADICIONAR, SELECIONAR, TRANSFORMAR)
+        // =========================================================================
+        function spawnItemInScene(itemId) {
+            const itemDef = catalogItems.find(i => i.id === itemId);
+            if (!itemDef) return;
+
+            const obj3D = itemDef.build3D();
+            // Posição inicial levemente variada no centro para não sobrepor exatamente
+            const jitterX = (Math.random() - 0.5) * 0.8;
+            const jitterZ = (Math.random() - 0.5) * 0.8;
+            obj3D.position.set(jitterX, itemDef.defaultY || 0, jitterZ);
+            obj3D.userData = {
+                itemId: itemDef.id,
+                itemName: itemDef.name
+            };
+
+            obj3D.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+
+            scene.add(obj3D);
+            state.placedObjects.push(obj3D);
+            selectPlacedObject(obj3D);
+            showToast(`${itemDef.name} colocado no Book Nook!`);
+        }
+
+        function selectPlacedObject(obj3D) {
+            selectedObject = obj3D;
+            selectionBoxHelper.setFromObject(obj3D);
+            selectionBoxHelper.visible = true;
+
+            document.getElementById('selected-obj-name').textContent = obj3D.userData.itemName || 'Item';
+            document.getElementById('object-gizmo-bar').classList.remove('hidden');
+        }
+
+        function deselectObject() {
+            selectedObject = null;
+            selectionBoxHelper.visible = false;
+            document.getElementById('object-gizmo-bar').classList.add('hidden');
+        }
+
+        function transformSelected(prop, delta) {
+            if (!selectedObject) return;
+            if (prop === 'rotate') {
+                selectedObject.rotation.y += delta;
+            } else if (prop === 'y') {
+                selectedObject.position.y = THREE.MathUtils.clamp(selectedObject.position.y + delta, 0, NOOK_H - 0.3);
+            } else if (prop === 'scale') {
+                const nextS = THREE.MathUtils.clamp(selectedObject.scale.x + delta, 0.5, 2.0);
+                selectedObject.scale.set(nextS, nextS, nextS);
+            }
+            selectionBoxHelper.update();
+        }
+
+        function duplicateSelected() {
+            if (!selectedObject) return;
+            const itemId = selectedObject.userData.itemId;
+            const itemDef = catalogItems.find(i => i.id === itemId);
+            if (!itemDef) return;
+
+            if (state.coins < itemDef.price) {
+                showToast('Moedas insuficientes para duplicar!');
+                return;
+            }
+            state.coins -= itemDef.price;
+            state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
+            updateCoinsUI();
+            spawnItemInScene(itemId);
+            renderCatalog();
+        }
+
+        function removeSelectedFromScene() {
+            if (!selectedObject) return;
+            scene.remove(selectedObject);
+            state.placedObjects = state.placedObjects.filter(o => o !== selectedObject);
+            showToast(`${selectedObject.userData.itemName} guardado no inventário`);
+            deselectObject();
+        }
+
+        // =========================================================================
+        // 8. LOJA, MOEDAS DA BIBLIOTECA & RENDERIZAÇÃO DOS CARDS (<div class="item-card">)
+        // =========================================================================
+        function updateCoinsUI() {
+            document.getElementById('coin-balance').textContent = state.coins.toLocaleString('pt-BR');
+            const totalInv = Object.values(state.inventory).reduce((a, b) => a + b, 0);
+            document.getElementById('inv-count').textContent = totalInv;
+        }
+
+        function earnReadingCoins() {
+            state.coins += 300;
+            updateCoinsUI();
+            showToast('+300 Moedas Literárias adicionadas!');
+        }
+
+        function setCatalogTab(tab) {
+            state.catalogTab = tab;
+            document.getElementById('tab-shop').className = tab === 'shop'
+                ? 'px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer'
+                : 'px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors cursor-pointer';
+
+            document.getElementById('tab-inventory').className = tab === 'inventory'
+                ? 'px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors flex items-center gap-1.5 cursor-pointer'
+                : 'px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer';
+
+            renderCatalog();
+        }
+
+        function renderCategoryTabs() {
+            const container = document.getElementById('style-category-tabs');
+            container.innerHTML = categories.map(cat => {
+                const active = cat.id === state.activeCategory;
+                return `
+                    <button type="button" onclick="selectCategory('${cat.id}')"
+                        class="shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                            active
+                            ? 'bg-ink-900 text-white font-semibold'
+                            : 'bg-white text-ink-600 hover:text-ink-900 border border-canvas-300'
+                        }">
+                        ${cat.name}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(catId) {
+            state.activeCategory = catId;
+            renderCategoryTabs();
+            renderCatalog();
+        }
+
+        function buyOrPlaceItem(itemId) {
+            const item = catalogItems.find(i => i.id === itemId);
+            if (!item) return;
+
+            const ownedQty = state.inventory[itemId] || 0;
+
+            if (state.catalogTab === 'inventory' && ownedQty > 0) {
+                spawnItemInScene(itemId);
+                return;
+            }
+
+            if (state.coins < item.price) {
+                showToast('Moedas insuficientes! Clique no + para ganhar moedas.');
+                return;
+            }
+
+            state.coins -= item.price;
+            state.inventory[itemId] = ownedQty + 1;
+            updateCoinsUI();
+            spawnItemInScene(itemId);
+            renderCatalog();
+        }
+
+        function renderCatalog() {
+            const grid = document.getElementById('catalog-grid');
+            const detailFilter = document.getElementById('detail-filter').value;
+
+            let filtered = catalogItems.filter(item => {
+                const matchCat = state.activeCategory === 'all' || item.category === state.activeCategory;
+                const matchDetail = detailFilter === 'all' || item.detail === detailFilter;
+                const matchTab = state.catalogTab === 'shop' || (state.inventory[item.id] && state.inventory[item.id] > 0);
+                return matchCat && matchDetail && matchTab;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-2 py-12 text-center text-ink-500 space-y-2">
+                        <i data-lucide="package-open" class="w-8 h-8 mx-auto text-canvas-400"></i>
+                        <p class="text-xs font-medium">Nenhum item encontrado nesta categoria.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const owned = state.inventory[item.id] || 0;
+                const catObj = categories.find(c => c.id === item.category);
+                const badgeColor = item.detail === 'Iluminado'
+                    ? 'bg-amber-500/15 text-amber-700 border-amber-500/30'
+                    : item.detail === 'Detalhado'
+                        ? 'bg-emerald-500/10 text-emerald-800 border-emerald-500/25'
+                        : 'bg-canvas-200 text-ink-600 border-canvas-300';
+
+                return `
+                    <div class="item-card group bg-white border border-canvas-300 hover:border-ink-900 rounded-2xl p-2.5 flex flex-col justify-between transition-all shadow-2xs hover:shadow-md">
+                        <div>
+                            <!-- Topo: Nível de detalhe & Possuídos -->
+                            <div class="flex items-center justify-between gap-1 mb-1.5">
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${badgeColor}">
+                                    ${item.detail}
+                                </span>
+                                ${owned > 0 ? `<span class="text-[10px] font-bold text-ink-900 bg-canvas-200 px-1.5 py-0.5 rounded-full">×${owned}</span>` : ''}
+                            </div>
+
+                            <!-- Miniatura Ilustrada -->
+                            <div class="w-full h-20 rounded-xl bg-canvas-100 border border-canvas-200 p-2 flex items-center justify-center group-hover:scale-[1.03] transition-transform">
+                                ${item.svg}
+                            </div>
+
+                            <!-- Nome & Estilo -->
+                            <h3 class="text-xs font-bold text-ink-900 mt-2 leading-snug line-clamp-1" title="${item.name}">
+                                ${item.name}
+                            </h3>
+                            <span class="text-[10px] font-medium text-ink-500 block">${catObj ? catObj.name : ''}</span>
+                        </div>
+
+                        <!-- Rodapé do Card: Preço & Botão Comprar/Colocar -->
+                        <div class="mt-2.5 pt-2 border-t border-canvas-200 flex items-center justify-between gap-1.5">
+                            <span class="text-xs font-bold text-ink-900 flex items-center gap-1">
+                                <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-500"></i>
+                                ${item.price}
+                            </span>
+
+                            ${state.catalogTab === 'inventory' ? `
+                                <button type="button" onclick="spawnItemInScene('${item.id}')" class="px-3 py-1 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-semibold transition-colors cursor-pointer">
+                                    + Colocar
+                                </button>
+                            ` : `
+                                <button type="button" onclick="buyOrPlaceItem('${item.id}')" class="px-3 py-1 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-semibold transition-all cursor-pointer">
+                                    Comprar
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 9. SALVAR / CARREGAR PROJETO (LOCALSTORAGE + JSON PRONTO PARA API)
+        // =========================================================================
+        function saveBookNookState() {
+            const payload = {
+                coins: state.coins,
+                inventory: state.inventory,
+                surfaces: state.surfaces,
+                ceilingVisible: state.ceilingVisible,
+                items: state.placedObjects.map(obj => ({
+                    itemId: obj.userData.itemId,
+                    position: { x: obj.position.x, y: obj.position.y, z: obj.position.z },
+                    rotationY: obj.rotation.y,
+                    scale: obj.scale.x
+                }))
+            };
+            try {
+                localStorage.setItem('biblioteca_booknook_3d_save', JSON.stringify(payload));
+                showToast('Book Nook 3D salvo com sucesso!');
+            } catch (e) {
+                showToast('Projeto exportado na memória!');
+            }
+        }
+
+        function loadBookNookState() {
+            try {
+                const raw = localStorage.getItem('biblioteca_booknook_3d_save');
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (typeof data.coins === 'number') state.coins = data.coins;
+                if (data.inventory) state.inventory = data.inventory;
+                if (data.surfaces) {
+                    state.surfaces = data.surfaces;
+                    Object.keys(wallMeshes).forEach(k => updateSurfaceAppearance(k));
+                }
+                if (Array.isArray(data.items)) {
+                    data.items.forEach(saved => {
+                        const def = catalogItems.find(i => i.id === saved.itemId);
+                        if (!def) return;
+                        const obj3D = def.build3D();
+                        obj3D.position.set(saved.position.x, saved.position.y, saved.position.z);
+                        obj3D.rotation.y = saved.rotationY || 0;
+                        const s = saved.scale || 1;
+                        obj3D.scale.set(s, s, s);
+                        obj3D.userData = { itemId: def.id, itemName: def.name };
+                        scene.add(obj3D);
+                        state.placedObjects.push(obj3D);
+                    });
+                }
+            } catch (e) {
+                // Ignora se não houver save válido
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('-translate-y-20', 'opacity-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('-translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        // Inicialização Geral
+        window.addEventListener('DOMContentLoaded', () => {
+            initThree();
+            loadBookNookState();
+            updateCoinsUI();
+            renderTextureSwatches();
+            renderCategoryTabs();
+            renderCatalog();
+        });
+    </script>
+</body>
+</html>
