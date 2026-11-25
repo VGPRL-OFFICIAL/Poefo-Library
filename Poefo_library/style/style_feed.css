@@ -228,12 +228,10 @@ input[type="text"] {
 .feed {
     flex-grow: 1;
     max-width: 600px;
-    /* REMOVIDA BORDER LEFT/RIGHT - SUBSTITUÍDA POR SOMBRA NA ESTRUTURA VISÍVEL */
-    /* border-left: 1px solid var(--color-border-subtle); */
-    /* border-right: 1px solid var(--color-border-subtle); */
     box-shadow: 1px 0 0 var(--color-border-subtle), -1px 0 0 var(--color-border-subtle); /* Borda visível com sombra sutil */
     position: relative;
     min-height: 100vh;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
 }
 
 /* --- FEED HEADER (DESKTOP) --- */
@@ -606,13 +604,11 @@ input[type="text"] {
   border-radius: 12px;
 }
 
-/* ========================================================================= */
-/* 7. BARRA DE NAVEGAÇÃO E FAB */
-/* ========================================================================= */
-.fab {
+/*Toda metodo de fab atual */
+.fab_bot {
     position: fixed;
     bottom: 80px;
-    right: 16px;
+    right: 56px;
     width: 56px;
     height: 56px;
     background-color: var(--color-accent);
@@ -625,11 +621,14 @@ input[type="text"] {
     z-index: 20;
     transition: transform 0.2s;
 }
-.fab i {
-    font-size: 24px;
-}
 
-.fab:active {
+.fab_bot img {
+    width: 22px;
+    filter: brightness(0) invert(1);
+}
+.fab_bot { bottom: 80px; right: 20px; }
+
+.fab_bot:active {
     transform: scale(0.95);
 }
 
@@ -639,7 +638,7 @@ input[type="text"] {
     left: 0;
     width: 100%;
     background-color: var(--navbar-bg);
-    /* Aqui eu substituo a borda superior por uma sombra mais visível. */
+    /* Aqui eu substitui a borda superior por uma sombra mais visível. */
     /* border-top: 1px solid #eee; */
     display: flex;
     justify-content: space-around;
@@ -769,16 +768,7 @@ input[type="text"] {
         display: none; /* Oculta o header de desktop */
     }
 
-    .fab {
-        bottom: 75px;
-        right: 10px;
-        width: 48px;
-        height: 48px;
-    }
-    .fab i {
-        font-size: 20px;
-         /* Ajuste para mobile */
-    }
+  
 
     .post {
         margin: 8px 10px;
@@ -841,13 +831,7 @@ input[type="text"] {
     margin: 0;
 }
 
-.fab_icon {
-    display: block;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    object-fit: contain;
-}
+
 
 @media (max-width: 600px) {
     .main-content > .top-bar-custom {
@@ -888,15 +872,3 @@ input[type="text"] {
         display: none;
     }
 
-    .fab {
-        right: 14px;
-        bottom: 76px;
-        width: 52px;
-        height: 52px;
-    }
-
-    .fab_icon {
-        width: 28px;
-        height: 28px;
-    }
-}
