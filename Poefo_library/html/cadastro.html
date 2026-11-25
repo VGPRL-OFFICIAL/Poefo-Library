@@ -281,7 +281,7 @@
                         try {
                             await credential.user.delete();
                         } catch (rollbackError) {
-                            console.error('Não foi possível desfazer a conta Auth após falha ao salvar o perfil:', rollbackError);
+                            console.error('Não foi possível desfazer a conta, falha ao salvar o perfil:', rollbackError);
                         }
                     }
                     throw databaseError;
