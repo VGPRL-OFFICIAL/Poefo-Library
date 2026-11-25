@@ -123,12 +123,12 @@
     }
   ];
 
-  // 2. INJEÇÃO AUTOMÁTICA DE ESTILOS CSS NO <HEAD>
+  // 2. BLOCO DE POSIÇÃO DA RAPOZA FABULA INJEÇÃO AUTOMÁTICA DE ESTILOS CSS NO <HEAD>
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     #fabula-widget-root {
       position: fixed;
-      bottom: 22px;
+      bottom: 60px;
       right: 22px;
       z-index: 9999;
       display: flex;
@@ -611,26 +611,30 @@
     `;
   }
 
-  // 4. HTML DO WIDGET FLUTUANTE
+ 
+
+  // 4. HTML DO WIDGET FLUTUANTE (Com o Botão de Minimizar em formato de casinha 🏠)
   const widgetHTML = `
     <div id="fabula-widget-root" aria-live="polite">
       <div id="fabula-quick-menu" class="fabula-quick-menu" role="menu">
-        <div style="display:flex; align-items:center; justify-between; padding:4px 6px 8px 6px; border-bottom:1px solid #e2e8f0; margin-bottom:6px;">
-          <span style="font-size:11px; font-weight:bold; text-transform:uppercase; color:#94a3b8;">Suas Raposas</span>
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:4px 6px 8px 6px; border-bottom:1px solid #e2e8f0; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:bold; text-transform:uppercase; color:#94a3b8;">Suas Raposas (Visualização)</span>
           <button type="button" id="fabula-close-menu" style="background:none; border:none; cursor:pointer; font-size:12px; color:#94a3b8;">✕</button>
         </div>
         <div id="fabula-quick-menu-list" style="display:flex; flex-direction:column; gap:4px; max-height:220px; overflow-y:auto;"></div>
       </div>
-      <div id="fabula-speech-bubble" class="fabula-speech-bubble">Oi! Vamos ler juntos hoje? 🦊📖</div>
-      <button id="fabula-avatar-btn" class="fabula-avatar-btn" type="button" aria-label="Interagir com Fabula" title="Clique para carinho • Botão direito para trocar raposa">
-        <div id="fabula-particles-layer" class="fabula-particles-layer"></div>
-        <div id="fabula-svg-mount"></div>
-      </button>
-      <div class="fabula-mini-hud" title="Progresso de leitura">
+      <div id="fabula-speech-bubble" class="fabula-speech-bubble">Estou apenas observando seu progresso! 🦊✨</div>
+      <div class="fabula-avatar-container">
+        <button id="fabula-minimize-btn" class="fabula-minimize-btn" type="button" title="Minimizar (Entrar na casinha)">🏠</button>
+        <button id="fabula-avatar-btn" class="fabula-avatar-btn" type="button" aria-label="Interagir com Fabula" title="Clique para carinho • Botão direito para trocar raposa">
+          <div id="fabula-particles-layer" class="fabula-particles-layer"></div>
+          <div id="fabula-svg-mount"></div>
+        </button>
+      </div>
+      <div class="fabula-mini-hud" title="Nível atual (Modo Leitura Sincronizado)">
         <span id="fabula-hud-level" style="color:#ea580c; font-weight:bold;">Nv.1</span>
-        <div class="fabula-hud-bar-wrap"><div id="fabula-hud-progress" class="fabula-hud-bar-fill"></div></div>
-        <span id="fabula-hud-time" style="font-family:monospace; font-size:10px;">0m</span>
-        <button type="button" id="fabula-gear-btn" class="fabula-hud-gear-btn" title="Trocar raposa">⚙️</button>
+        <span id="fabula-hud-name" style="font-size:10px; color:#64748b; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Filhote Curioso</span>
+        <button type="button" id="fabula-gear-btn" class="fabula-hud-gear-btn" title="Selecionar raposa desbloqueada">⚙️</button>
       </div>
     </div>
   `;
