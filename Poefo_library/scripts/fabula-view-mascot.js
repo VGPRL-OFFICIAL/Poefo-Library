@@ -123,7 +123,7 @@
     }
   ];
 
-  // 2. INJEÇÃO AUTOMÁTICA DE ESTILOS CSS NO <HEAD> (Com animação de entrada na casinha)
+  // 2.BLOCO DE POSIÇÃO DA RAPOSA COM  INJEÇÃO AUTOMÁTICA DE ESTILOS CSS NO <HEAD> (Com animação de entrada na casinha) 
   const styleEl = document.createElement('style');
   styleEl.textContent = `
     #fabula-widget-root {
