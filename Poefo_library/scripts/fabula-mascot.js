@@ -621,6 +621,7 @@
           <span style="font-size:11px; font-weight:bold; text-transform:uppercase; color:#94a3b8;">Suas Raposas (Visualização)</span>
           <button type="button" id="fabula-close-menu" style="background:none; border:none; cursor:pointer; font-size:12px; color:#94a3b8;">✕</button>
         </div>
+        
         <div id="fabula-quick-menu-list" style="display:flex; flex-direction:column; gap:4px; max-height:220px; overflow-y:auto;"></div>
       </div>
       <div id="fabula-speech-bubble" class="fabula-speech-bubble">Estou apenas observando seu progresso! 🦊✨</div>
