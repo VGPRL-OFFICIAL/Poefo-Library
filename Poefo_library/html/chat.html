@@ -4,12 +4,55 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Chat - Poefo</title>
-     <link rel="icon" href="../images/Logo_Poefo.png"  type="image/png">
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="../style/style_home.css">
     <link rel="stylesheet" href="../style/style_chat.css">
     <link rel="stylesheet" href="../style/style_theme.css">
     <script src="../scripts/theme.js"></script>
+    <style>
+        .header-btn.delete-conv-btn {
+            color: #dc2626;
+        }
+
+        .header-btn.delete-conv-btn:hover:not(:disabled) {
+            background: rgba(220, 38, 38, 0.12);
+            color: #b91c1c;
+        }
+
+        .header-btn.delete-conv-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .delete-conv-modal-card {
+            max-width: 400px;
+        }
+
+        .delete-conv-desc {
+            margin: 0;
+            font-size: 0.9rem;
+            line-height: 1.45;
+            color: var(--text-secondary, #555555);
+        }
+
+        .btn-danger-confirm {
+            background: #dc2626;
+            color: #ffffff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .btn-danger-confirm:hover {
+            background: #b91c1c;
+        }
+    </style>
 </head>
 <body class="chat-page">
     <div class="app-container">
@@ -29,97 +72,106 @@
 
         <main class="main-content">
             <div class="chat-container">
-                
-        <div class="conversations-sidebar">
-            <div class="sidebar-header">
-                <h3>Mensagens</h3>
-                <div class="sidebar-actions">
-                    <button class="sidebar-btn chat-notifications-toggle" id="chat-notifications-toggle" type="button" aria-pressed="false" title="Ativar notificações" aria-label="Ativar notificações"><i class="fas fa-bell-slash" aria-hidden="true"></i></button>
-                    <button class="sidebar-btn" onclick="openNewGroupModal()" title="Nova conversa"><img src="../images/ic_add.png" alt="" width="24" height="24"></button>
-                </div>
-            </div>
-            <div class="sidebar-search">
-                <input type="text" id="search-convs" placeholder="Buscar conversa...">
-            </div>
-            <div id="book-invite-prompt" class="book-invite-prompt" style="display:none;">
-                Escolha uma conversa para enviar o convite de leitura.
-                <button id="find-book-invite-contact" type="button">Buscar contato</button>
-                <button id="cancel-book-invite" type="button">Cancelar</button>
-            </div>
-            <div id="game-challenge-prompt" class="book-invite-prompt" style="display:none;">
-                Escolha uma conversa para enviar o desafio do jogo.
-                <button id="find-game-challenge-contact" type="button">Buscar contato</button>
-                <button id="cancel-game-challenge" type="button">Cancelar</button>
-            </div>
-            <div id="feed-post-share-prompt" class="book-invite-prompt" style="display:none;">
-                Escolha um contato ou uma conversa para compartilhar esta publicação.
-                <button id="find-feed-post-contact" type="button">Buscar contato</button>
-                <button id="cancel-feed-post-share" type="button">Cancelar</button>
-            </div>
-            <div class="conversations-list" id="conversations-list">
-                <div class="loading"><i class="fas fa-spinner fa-spin"></i></div>
-            </div>
-        </div>
-
-        
-        <div class="chat-main">
-            
-            <div class="chat-header">
-                <button class="mobile-chat-back" id="mobile-chat-back" type="button" aria-label="Voltar para conversas">
-                    <i class="fas fa-arrow-left"></i>
-                </button>
-                <div class="header-user" onclick="openSelectedUserProfile()">
-                    <div class="header-avatar" id="header-avatar">
-                        <i class="fas fa-user"></i>
+                <div class="conversations-sidebar">
+                    <div class="sidebar-header">
+                        <h3>Mensagens</h3>
+                        <div class="sidebar-actions">
+                            <button class="sidebar-btn chat-notifications-toggle" id="chat-notifications-toggle" type="button" aria-pressed="false" title="Ativar notificações" aria-label="Ativar notificações"><i class="fas fa-bell-slash" aria-hidden="true"></i></button>
+                            <button class="sidebar-btn" type="button" onclick="openNewGroupModal()" title="Nova conversa"><img src="../images/ic_add.png" alt="" width="24" height="24"></button>
+                        </div>
                     </div>
-                    <div class="header-info">
-                        <h3 id="header-name">Selecione uma conversa</h3>
-                        <small id="header-status">Offline</small>
+                    <div class="sidebar-search">
+                        <input type="text" id="search-convs" placeholder="Buscar conversa...">
+                    </div>
+                    <div id="book-invite-prompt" class="book-invite-prompt" style="display:none;">
+                        Escolha uma conversa para enviar o convite de leitura.
+                        <button id="find-book-invite-contact" type="button">Buscar contato</button>
+                        <button id="cancel-book-invite" type="button">Cancelar</button>
+                    </div>
+                    <div id="game-challenge-prompt" class="book-invite-prompt" style="display:none;">
+                        Escolha uma conversa para enviar o desafio do jogo.
+                        <button id="find-game-challenge-contact" type="button">Buscar contato</button>
+                        <button id="cancel-game-challenge" type="button">Cancelar</button>
+                    </div>
+                    <div id="feed-post-share-prompt" class="book-invite-prompt" style="display:none;">
+                        Escolha um contato ou uma conversa para compartilhar esta publicação.
+                        <button id="find-feed-post-contact" type="button">Buscar contato</button>
+                        <button id="cancel-feed-post-share" type="button">Cancelar</button>
+                    </div>
+                    <div class="conversations-list" id="conversations-list">
+                        <div class="loading"><i class="fas fa-spinner fa-spin"></i></div>
                     </div>
                 </div>
-                <div class="header-actions">
-                    <button class="header-btn book-club-action" type="button" onclick="openBookClubPicker()" title="Adicionar livro ao clube" aria-label="Adicionar livro ao clube"><i class="fas fa-book-open"></i></button>
 
-                    <button class="header-btn" onclick="showChatInfo()" title="Info"><i class="fas fa-info-circle"></i></button>
+                <div class="chat-main">
+                    <div class="chat-header">
+                        <button class="mobile-chat-back" id="mobile-chat-back" type="button" aria-label="Voltar para conversas">
+                            <i class="fas fa-arrow-left"></i>
+                        </button>
+                        <div class="header-user" onclick="openSelectedUserProfile()">
+                            <div class="header-avatar" id="header-avatar">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <div class="header-info">
+                                <h3 id="header-name">Selecione uma conversa</h3>
+                                <small id="header-status">Offline</small>
+                            </div>
+                        </div>
+                        <div class="header-actions">
+                            <button class="header-btn book-club-action" type="button" onclick="openBookClubPicker()" title="Adicionar livro ao clube" aria-label="Adicionar livro ao clube"><i class="fas fa-book-open"></i></button>
+                            <button class="header-btn delete-conv-btn" id="delete-conversation-btn" type="button" onclick="openDeleteConversationModal()" title="Apagar conversa para mim" aria-label="Apagar conversa para mim" disabled><i class="fas fa-trash-alt"></i></button>
+                            <button class="header-btn" type="button" onclick="showChatInfo()" title="Info"><i class="fas fa-info-circle"></i></button>
+                        </div>
+                    </div>
+
+                    <section id="book-club-panel" class="book-club-panel" aria-live="polite" hidden></section>
+
+                    <div id="chat-content">
+                        <div class="empty-state" id="empty-state">
+                            <div class="empty-state-icon"><i class="fas fa-comments"></i></div>
+                            <div class="empty-state-text">Selecione uma conversa</div>
+                        </div>
+                        <div id="messages-area" style="display:none;"></div>
+                    </div>
+
+                    <div id="compose-section" style="display:none;">
+                        <div class="compose-input">
+                            <input type="text" id="message-input" placeholder="Aa" autocomplete="off">
+                            <button class="compose-icon-btn" id="image-attach-btn" type="button" onclick="attachImage()" title="Enviar imagem" aria-label="Enviar imagem"><i class="fas fa-image"></i></button>
+                            <button class="compose-icon-btn" id="audio-record-btn" type="button" onclick="toggleAudioRecorder()" title="Gravar áudio" aria-label="Gravar áudio"><i class="fas fa-microphone"></i></button>
+                            <button class="send-btn" id="send-btn" type="button" title="Enviar"><i class="fas fa-paper-plane"></i></button>
+                        </div>
+                        <div id="media-status" class="media-status" role="status" aria-live="polite" hidden></div>
+                        <input type="file" id="image-input" accept="image/*" style="display:none;">
+                    </div>
                 </div>
             </div>
-
-            <section id="book-club-panel" class="book-club-panel" aria-live="polite" hidden></section>
-
-            <div id="chat-content">
-                <div class="empty-state" id="empty-state">
-                    <div class="empty-state-icon"><i class="fas fa-comments"></i></div>
-                    <div class="empty-state-text">Selecione uma conversa</div>
-                </div>
-                <div id="messages-area" style="display:none;"></div>
-            </div>
-
-            
-            <div id="compose-section" style="display:none;">
-                <div class="compose-input">
-                    <input type="text" id="message-input" placeholder="Aa" autocomplete="off">
-                        <button class="compose-icon-btn" id="image-attach-btn" type="button" onclick="attachImage()" title="Enviar imagem" aria-label="Enviar imagem"><i class="fas fa-image"></i></button>
-                        <button class="compose-icon-btn" id="audio-record-btn" type="button" onclick="toggleAudioRecorder()" title="Gravar áudio" aria-label="Gravar áudio"><i class="fas fa-microphone"></i></button>
-                    <button class="send-btn" id="send-btn" title="Enviar"><i class="fas fa-paper-plane"></i></button>
-                </div>
-                    <div id="media-status" class="media-status" role="status" aria-live="polite" hidden></div>
-                    <input type="file" id="image-input" accept="image/*" style="display:none;">
-            </div>
-        </div>
-    </div>
         </main>
     </div>
 
     <nav class="mobile-nav">
-        <a href="/inicio" class="nav-item"><img src="../images/ic_home.png"></a>
-        <a href="/feed" class="nav-item"><img src="../images/ic_cloud_off_white.png"></a>
-        <a href="/criar" class="nav-item"><img src="../images/ic_edition.png"></a>
-        <a href="/perfil" class="nav-item"><img src="../images/user_ic.png"></a>
+        <a href="/inicio" class="nav-item"><img src="../images/ic_home.png" alt="Início"></a>
+        <a href="/feed" class="nav-item"><img src="../images/ic_cloud_off_white.png" alt="Feed"></a>
+        <a href="/criar" class="nav-item"><img src="../images/ic_edition.png" alt="Criar"></a>
+        <a href="/perfil" class="nav-item"><img src="../images/user_ic.png" alt="Perfil"></a>
     </nav>
 
     <div class="home-indicator"></div>
 
-    
+    <!-- Modal de Confirmação: Apagar Conversa Apenas Para Mim -->
+    <div class="modal-overlay" id="delete-conversation-modal" role="dialog" aria-modal="true" aria-labelledby="delete-conv-modal-title">
+        <div class="modal-content delete-conv-modal-card">
+            <div class="modal-header" id="delete-conv-modal-title">Apagar conversa</div>
+            <div class="modal-body">
+                <p class="delete-conv-desc">Esta conversa será removida apenas para você. Os outros participantes continuarão vendo a conversa e as mensagens normalmente.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" type="button" onclick="closeDeleteConversationModal()">Cancelar</button>
+                <button class="btn-danger-confirm" id="confirm-delete-conversation-btn" type="button" onclick="confirmDeleteConversationForMe()">Apagar para mim</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="new-group-modal">
         <div class="modal-content">
             <div class="modal-header">Nova conversa ou grupo</div>
@@ -132,8 +184,8 @@
             </label>
             <div class="modal-body" id="participant-list"></div>
             <div class="modal-footer">
-                <button class="btn-secondary" onclick="closeNewGroupModal()">Cancelar</button>
-                <button class="btn-primary" id="submit-new-conversation" onclick="createNewGroup()">Iniciar conversa</button>
+                <button class="btn-secondary" type="button" onclick="closeNewGroupModal()">Cancelar</button>
+                <button class="btn-primary" id="submit-new-conversation" type="button" onclick="createNewGroup()">Iniciar conversa</button>
             </div>
         </div>
     </div>
@@ -154,7 +206,6 @@
         </div>
     </div>
 
-    
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="../scripts/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -166,7 +217,6 @@
     <script>
         if (!firebase.apps.length) firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
     </script>
-    
     <script>window.FCM_VAPID_KEY = window.FCM_VAPID_KEY || 'COLOQUE_SUA_PUBLIC_VAPID_KEY_AQUI';</script>
     <script src="../scripts/script_chat.js"></script>
 </body>
