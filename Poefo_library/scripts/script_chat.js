@@ -2,13 +2,14 @@
 // Estrutura RTDB: /chat/{conversaId}/messages/{msgId}
 //                 /chat_users/{userId}/conversations/{convId}
 //                 /chat_metadata/{convId}
+//                 /conversas_ocultas/{userId}/{convId}
 
 const db = firebase.database();
 const storage = firebase.storage();
 
-let currentUserId = sessionStorage.getItem('currentUserId') || null;
-let currentUserName = sessionStorage.getItem('currentUserName') || 'Usuário Anônimo';
-let currentUserAvatar = sessionStorage.getItem('currentUserAvatar') || null;
+let currentUserId = sessionStorage.getItem('currentUserId') || localStorage.getItem('currentUserId') || null;
+let currentUserName = sessionStorage.getItem('currentUserName') || localStorage.getItem('currentUserName') || 'Usuário';
+let currentUserAvatar = sessionStorage.getItem('currentUserAvatar') || localStorage.getItem('currentUserAvatar') || null;
 
 let currentConvId = null;
 let currentParticipants = [];
@@ -40,6 +41,196 @@ const recentNotificationEvents = new Map();
 let bookCatalogPromise = null;
 let selectedBookClub = null;
 let conversationBookClub = null;
+const hiddenConversationsClearedAt = new Map();
+
+function resolveActiveUserId() {
+    if (currentUserId) return String(currentUserId);
+    const saved = sessionStorage.getItem('currentUserId') || localStorage.getItem('currentUserId');
+    if (saved) {
+        currentUserId = String(saved);
+        return currentUserId;
+    }
+    const authUid = firebase.auth?.().currentUser?.uid;
+    if (authUid) {
+        currentUserId = String(authUid);
+        return currentUserId;
+    }
+    return null;
+}
+
+function getHiddenConvStorageKey(userId = resolveActiveUserId()) {
+    return `poefo_hidden_convs_${userId || 'anon'}`;
+}
+
+function loadLocalHiddenConversations(userId = resolveActiveUserId()) {
+    hiddenConversationsClearedAt.clear();
+    try {
+        const raw = localStorage.getItem(getHiddenConvStorageKey(userId));
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        Object.entries(parsed || {}).forEach(([convId, ts]) => {
+            const num = Number(ts) || 0;
+            if (num > 0) hiddenConversationsClearedAt.set(String(convId), num);
+        });
+    } catch (err) {
+        console.warn('Não foi possível ler o cache local de conversas ocultas:', err);
+    }
+}
+
+function saveLocalHiddenConversations(userId = resolveActiveUserId()) {
+    try {
+        const obj = {};
+        hiddenConversationsClearedAt.forEach((ts, convId) => {
+            obj[convId] = ts;
+        });
+        localStorage.setItem(getHiddenConvStorageKey(userId), JSON.stringify(obj));
+    } catch (err) {
+        console.warn('Não foi possível salvar o cache local de conversas ocultas:', err);
+    }
+}
+
+async function syncHiddenConversationsFromDb(userId = resolveActiveUserId()) {
+    loadLocalHiddenConversations(userId);
+    if (!userId) return;
+    try {
+        const snap = await db.ref(`conversas_ocultas/${userId}`).once('value');
+        if (snap.exists()) {
+            const val = snap.val() || {};
+            Object.entries(val).forEach(([convId, entry]) => {
+                const ts = typeof entry === 'number'
+                    ? entry
+                    : Number(entry?.clearedAt || entry?.timestamp || 0);
+                if (ts > 0) {
+                    const prev = hiddenConversationsClearedAt.get(String(convId)) || 0;
+                    hiddenConversationsClearedAt.set(String(convId), Math.max(prev, ts));
+                }
+            });
+            saveLocalHiddenConversations(userId);
+        }
+    } catch (err) {
+        console.warn('Não foi possível sincronizar conversas ocultas do banco:', err);
+    }
+}
+
+function getConversationClearedAt(convId, meta = null) {
+    const localTs = Number(hiddenConversationsClearedAt.get(String(convId)) || 0);
+    const metaTs = Number(meta?.clearedAt || meta?.hiddenAt || 0);
+    return Math.max(localTs, metaTs);
+}
+
+function isConversationHiddenForCurrentUser(convId, meta = null) {
+    const clearedAt = getConversationClearedAt(convId, meta);
+    if (!clearedAt) return false;
+    const lastTs = Number(meta?.lastTimestamp || 0);
+    return lastTs <= clearedAt;
+}
+
+function isMessageHiddenForCurrentUser(convId, msg) {
+    const clearedAt = getConversationClearedAt(convId);
+    if (!clearedAt) return false;
+    const msgTs = Number(msg?.timestamp || 0);
+    return msgTs > 0 && msgTs <= clearedAt;
+}
+
+function updateDeleteConversationButtonState() {
+    const btn = document.getElementById('delete-conversation-btn');
+    if (btn) btn.disabled = !currentConvId;
+}
+
+function openDeleteConversationModal() {
+    if (!currentConvId) {
+        alert('Selecione uma conversa para apagar.');
+        return;
+    }
+    const modal = document.getElementById('delete-conversation-modal');
+    if (modal) modal.classList.add('active');
+}
+
+function closeDeleteConversationModal() {
+    const modal = document.getElementById('delete-conversation-modal');
+    if (modal) modal.classList.remove('active');
+}
+
+async function confirmDeleteConversationForMe() {
+    const uid = resolveActiveUserId();
+    if (!currentConvId) {
+        closeDeleteConversationModal();
+        return;
+    }
+
+    const targetConvId = String(currentConvId);
+    const clearedAt = Date.now();
+    const confirmBtn = document.getElementById('confirm-delete-conversation-btn');
+    if (confirmBtn) confirmBtn.disabled = true;
+
+    try {
+        hiddenConversationsClearedAt.set(targetConvId, clearedAt);
+        saveLocalHiddenConversations(uid);
+
+        if (uid) {
+            await Promise.allSettled([
+                db.ref(`chat_users/${uid}/conversations/${targetConvId}`).update({
+                    clearedAt,
+                    unreadCount: 0
+                }),
+                db.ref(`conversas_ocultas/${uid}/${targetConvId}`).set({
+                    clearedAt,
+                    updatedAt: clearedAt
+                })
+            ]);
+        }
+
+        if (activeMessagesQuery && activeMessageAddedHandler) {
+            activeMessagesQuery.off('child_added', activeMessageAddedHandler);
+        }
+        if (activeMessagesRef && activeMessageRemovedHandler) {
+            activeMessagesRef.off('child_removed', activeMessageRemovedHandler);
+        }
+        activeMessagesQuery = null;
+        activeMessagesRef = null;
+        activeMessageAddedHandler = null;
+        activeMessageRemovedHandler = null;
+        clearConversationPresenceListeners();
+
+        currentConvId = null;
+        currentParticipants = [];
+        conversationBookClub = null;
+        renderBookClubPanel(null);
+        updateDeleteConversationButtonState();
+
+        const messagesArea = document.getElementById('messages-area');
+        const emptyState = document.getElementById('empty-state');
+        const composeSection = document.getElementById('compose-section');
+        const headerName = document.getElementById('header-name');
+        const avatarEl = document.getElementById('header-avatar');
+
+        if (messagesArea) {
+            messagesArea.innerHTML = '';
+            messagesArea.style.display = 'none';
+        }
+        if (composeSection) composeSection.style.display = 'none';
+        if (emptyState) emptyState.style.display = '';
+        if (headerName) headerName.textContent = 'Selecione uma conversa';
+        if (avatarEl) avatarEl.innerHTML = '<i class="fas fa-user"></i>';
+        setHeaderPresence('Offline', false);
+
+        const convItem = document.querySelector(`.conversation-item[data-conv-id="${targetConvId}"]`);
+        if (convItem) convItem.remove();
+
+        const convList = document.getElementById('conversations-list');
+        if (convList && convList.children.length === 0) {
+            convList.innerHTML = '<div style="padding: 16px; text-align: center; color: #65676b;">Sem conversas</div>';
+        }
+
+        closeDeleteConversationModal();
+        closeMobileConversation();
+    } catch (err) {
+        console.error('Erro ao apagar conversa para o usuário atual:', err);
+        alert(`Não foi possível apagar a conversa: ${err.message || 'tente novamente.'}`);
+    } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+    }
+}
 
 function updateChatViewportHeight() {
     const viewportHeight = window.visualViewport?.height || window.innerHeight;
@@ -235,12 +426,14 @@ function getOtherParticipantId(convId, participants) {
 }
 
 function getParticipantDisplayName(user, fallback) {
-    return user?.nome_usuario || user?.nome_completo || user?.handle || fallback;
+    return user?.nome_usuario || user?.nome_completo || user?.usuario || user?.nome || user?.handle || fallback;
 }
 
 function getConversationEntries(data, previousOrder = []) {
     const conversations = new Map();
-    Object.entries(data).forEach(([convId, meta]) => {
+    Object.entries(data || {}).forEach(([convId, meta]) => {
+        if (!meta || isConversationHiddenForCurrentUser(convId, meta)) return;
+
         const participants = Array.isArray(meta.participants)
             ? meta.participants
             : Object.keys(meta.participants || {});
@@ -277,10 +470,14 @@ function getConversationEntries(data, previousOrder = []) {
     return entries;
 }
 
-async function safeReadRef(path) {
+async function safeReadRef(path, timeoutMs = 8000) {
     try {
-        const snap = await db.ref(path).once('value');
-        return snap.exists() ? snap.val() : null;
+        const readPromise = db.ref(path).once('value');
+        const snap = await Promise.race([
+            readPromise,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Tempo limite excedido ao ler dados.')), timeoutMs))
+        ]);
+        return snap && snap.exists() ? snap.val() : null;
     } catch (e) {
         console.warn('Read error:', path, e);
         return null;
@@ -358,13 +555,15 @@ function watchConversationPresence(participants) {
 }
 
 function startPresenceTracking() {
+    const uid = resolveActiveUserId();
+    if (!uid) return;
     if (presenceConnectionRef && presenceConnectionHandler) {
         presenceConnectionRef.off('value', presenceConnectionHandler);
     }
     presenceConnectionRef = db.ref('.info/connected');
     presenceConnectionHandler = snapshot => {
-        if (snapshot.val() !== true || !currentUserId) return;
-        const connectionRef = db.ref(`presence/${currentUserId}/connections`).push();
+        if (snapshot.val() !== true || !uid) return;
+        const connectionRef = db.ref(`presence/${uid}/connections`).push();
         connectionRef.onDisconnect().remove()
             .then(() => connectionRef.set(true))
             .catch(error => {
@@ -399,7 +598,7 @@ async function sendBookInviteToConversation(convId, participants, title) {
 
 async function sendGameChallengeToConversation(convId, participants, title) {
     if (!pendingGameChallenge) return false;
-    if (!currentUserId) {
+    if (!resolveActiveUserId()) {
         alert('Entre na sua conta para desafiar um contato.');
         return false;
     }
@@ -436,27 +635,28 @@ async function sendFeedPostToConversation(convId, participants, title) {
 }
 
 async function shareFeedPostToContact(userId, userName) {
-    if (!currentUserId) {
+    const uid = resolveActiveUserId();
+    if (!uid) {
         alert('Entre na sua conta para compartilhar uma publicação.');
         return;
     }
 
-    const participants = [currentUserId, userId];
+    const participants = [uid, userId];
     const convId = getConvIdFromParticipants(participants);
     try {
         const metaRef = db.ref(`chat_metadata/${convId}`);
         const existingMeta = await metaRef.once('value');
         const meta = existingMeta.val() || {
             title: userName,
-            participants: { [currentUserId]: true, [userId]: true },
-            createdBy: currentUserId,
+            participants: { [uid]: true, [userId]: true },
+            createdBy: uid,
             createdAt: Date.now(),
             lastMessage: '',
             lastTimestamp: Date.now(),
             avatar: allUsers[userId]?.foto_perfil || null
         };
         if (!existingMeta.exists()) await metaRef.set(meta);
-        await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
+        await db.ref(`chat_users/${uid}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
         closeNewGroupModal();
         const sent = await sendFeedPostToConversation(convId, meta.participants || participants, meta.title || userName);
         if (!sent) throw new Error('A publicação não foi enviada.');
@@ -467,27 +667,28 @@ async function shareFeedPostToContact(userId, userName) {
 }
 
 async function inviteBookToContact(userId, userName) {
-    if (!currentUserId) {
+    const uid = resolveActiveUserId();
+    if (!uid) {
         alert('Entre na sua conta para convidar um contato.');
         return;
     }
 
-    const participants = [currentUserId, userId];
+    const participants = [uid, userId];
     const convId = getConvIdFromParticipants(participants);
     try {
         const metaRef = db.ref(`chat_metadata/${convId}`);
         const existingMeta = await metaRef.once('value');
         const meta = existingMeta.val() || {
             title: userName,
-            participants: { [currentUserId]: true, [userId]: true },
-            createdBy: currentUserId,
+            participants: { [uid]: true, [userId]: true },
+            createdBy: uid,
             createdAt: Date.now(),
             lastMessage: '',
             lastTimestamp: Date.now(),
             avatar: allUsers[userId]?.foto_perfil || null
         };
         if (!existingMeta.exists()) await metaRef.set(meta);
-        await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
+        await db.ref(`chat_users/${uid}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
         closeNewGroupModal();
         const sent = await sendBookInviteToConversation(convId, meta.participants || participants, meta.title || userName);
         if (!sent) throw new Error('A mensagem não foi enviada.');
@@ -498,27 +699,28 @@ async function inviteBookToContact(userId, userName) {
 }
 
 async function challengeContact(userId, userName) {
-    if (!currentUserId) {
+    const uid = resolveActiveUserId();
+    if (!uid) {
         alert('Entre na sua conta para desafiar um contato.');
         return;
     }
 
-    const participants = [currentUserId, userId];
+    const participants = [uid, userId];
     const convId = getConvIdFromParticipants(participants);
     try {
         const metaRef = db.ref(`chat_metadata/${convId}`);
         const existingMeta = await metaRef.once('value');
         const meta = existingMeta.val() || {
             title: userName,
-            participants: { [currentUserId]: true, [userId]: true },
-            createdBy: currentUserId,
+            participants: { [uid]: true, [userId]: true },
+            createdBy: uid,
             createdAt: Date.now(),
             lastMessage: '',
             lastTimestamp: Date.now(),
             avatar: allUsers[userId]?.foto_perfil || null
         };
         if (!existingMeta.exists()) await metaRef.set(meta);
-        await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
+        await db.ref(`chat_users/${uid}/conversations/${convId}`).update({ ...meta, unreadCount: 0 });
         closeNewGroupModal();
         const sent = await sendGameChallengeToConversation(convId, meta.participants || participants, meta.title || userName);
         if (!sent) throw new Error('A mensagem do desafio não foi enviada.');
@@ -543,7 +745,7 @@ function createConversationItem(convId, meta) {
     const otherIds = otherId ? [otherId] : [];
     const contactIdFromTitle = Object.entries(allUsers).find(([userId, user]) => {
         const title = meta.title || meta.otherName;
-        const userNames = [user.nome_usuario, user.nome_completo, user.handle]
+        const userNames = [user.nome_usuario, user.nome_completo, user.usuario, user.nome, user.handle]
             .filter(Boolean)
             .map(name => String(name).replace(/^@/, '').toLowerCase());
         return title
@@ -558,7 +760,7 @@ function createConversationItem(convId, meta) {
     const otherUser = otherIds.length === 1 ? allUsers[otherIds[0]] : null;
     const otherUserName = otherUser ? getParticipantDisplayName(otherUser, otherIds[0]) : null;
     const avatar = otherUser
-        ? (otherUser.foto_perfil || null)
+        ? (otherUser.foto_perfil || otherUser.avatar || null)
         : (meta.avatar || null);
     const metadataTitle = [meta.title, meta.otherName].find(value =>
         value && value !== 'undefined' && value !== 'null'
@@ -695,11 +897,12 @@ async function registerFcmAndSaveToken() {
     if (!currentToken) {
         throw new Error('O Firebase não retornou um token push. Confira a configuração Web Push/VAPID.');
     }
-    if (!currentUserId) {
+    const uid = resolveActiveUserId();
+    if (!uid) {
         throw new Error('Não foi possível identificar seu perfil para salvar o token push.');
     }
 
-    await db.ref(`usuarios/${currentUserId}/fcmToken`).set(currentToken);
+    await db.ref(`usuarios/${uid}/fcmToken`).set(currentToken);
     sessionStorage.setItem('chatFcmTokenReady', 'true');
     updateNotificationsButton();
 
@@ -959,8 +1162,10 @@ function closeMobileConversation() {
 
 function openNewGroupModal() {
     selectedParticipantIds.clear();
-    document.getElementById('group-name').value = '';
-    document.getElementById('participant-search').value = '';
+    const groupNameInput = document.getElementById('group-name');
+    const searchInput = document.getElementById('participant-search');
+    if (groupNameInput) groupNameInput.value = '';
+    if (searchInput) searchInput.value = '';
     updateGroupSelectionUI();
     document.getElementById('new-group-modal').classList.add('active');
     loadUsersForModal();
@@ -974,27 +1179,52 @@ function updateGroupSelectionUI() {
     const isSpecialMode = Boolean(pendingBookChatInvite || pendingGameChallenge || pendingFeedPostShare);
     const groupNameField = document.getElementById('group-name-field');
     const submitButton = document.getElementById('submit-new-conversation');
-    groupNameField.hidden = isSpecialMode || selectedParticipantIds.size < 2;
-    submitButton.hidden = isSpecialMode;
-    submitButton.textContent = selectedParticipantIds.size > 1 ? 'Criar grupo' : 'Iniciar conversa';
+    if (groupNameField) groupNameField.hidden = isSpecialMode || selectedParticipantIds.size < 2;
+    if (submitButton) {
+        submitButton.hidden = isSpecialMode;
+        submitButton.textContent = selectedParticipantIds.size > 1 ? 'Criar grupo' : 'Iniciar conversa';
+    }
+}
+
+function mapUsersObjectToList(usersObj) {
+    return Object.entries(usersObj || {})
+        .filter(([id, u]) => Boolean(id) && u && typeof u === 'object')
+        .map(([id, u]) => ({
+            id: String(id),
+            name: String(u.nome_usuario || u.nome_completo || u.usuario || u.nome || u.handle || id).trim() || String(id),
+            avatar: u.foto_perfil || u.avatar || null
+        }));
 }
 
 async function loadUsersForModal() {
     const participantList = document.getElementById('participant-list');
     participantList.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i></div>';
-    const users = await safeReadRef('usuarios') || {};
-    allUsers = users;
-    renderParticipantList(Object.entries(users).map(([id, u]) => ({
-        id,
-        name: u.nome_usuario || u.nome_completo || u.handle || id,
-        avatar: u.foto_perfil || null
-    })));
+
+    try {
+        const users = await safeReadRef('usuarios', 8000);
+        if (users && typeof users === 'object') {
+            allUsers = users;
+        }
+    } catch (err) {
+        console.warn('Falha ao carregar lista de usuários:', err);
+    }
+
+    const list = mapUsersObjectToList(allUsers);
+    renderParticipantList(list);
 }
 
 function renderParticipantList(users) {
     const participantList = document.getElementById('participant-list');
-    const search = document.getElementById('participant-search').value.toLowerCase();
-    const filtered = users.filter(u => u.id !== currentUserId && (u.name.toLowerCase().includes(search) || u.id.toLowerCase().includes(search)));
+    if (!participantList) return;
+    const uid = resolveActiveUserId();
+    const search = (document.getElementById('participant-search')?.value || '').trim().toLowerCase();
+
+    const filtered = (users || []).filter(u => {
+        if (!u || !u.id || String(u.id) === String(uid)) return false;
+        if (!search) return true;
+        return String(u.name || '').toLowerCase().includes(search) || String(u.id).toLowerCase().includes(search);
+    });
+
     participantList.innerHTML = '';
 
     filtered.slice(0, 100).forEach(user => {
@@ -1087,39 +1317,35 @@ function renderParticipantList(users) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('participant-search').addEventListener('input', () => {
-        const users = Object.entries(allUsers).map(([id, u]) => ({
-            id,
-            name: u.nome_usuario || u.nome_completo || u.handle || id,
-            avatar: u.foto_perfil || null
-        }));
-        renderParticipantList(users);
+    document.getElementById('participant-search')?.addEventListener('input', () => {
+        renderParticipantList(mapUsersObjectToList(allUsers));
     });
 });
 
 async function createNewGroup() {
-    if (!currentUserId) {
+    const uid = resolveActiveUserId();
+    if (!uid) {
         alert('Entre na sua conta para iniciar uma conversa.');
         return;
     }
     const selectedIds = Array.from(selectedParticipantIds);
     if (selectedIds.length < 1) return alert('Selecione pelo menos um usuário');
-    
-    const participantsArr = [currentUserId, ...selectedIds];
+
+    const participantsArr = [uid, ...selectedIds];
     const convId = getConvIdFromParticipants(participantsArr);
-    const defaultTitle = selectedIds.length === 1 ?
-        (allUsers[selectedIds[0]]?.nome_usuario || selectedIds[0]) : 
-        `Grupo (${participantsArr.length} pessoas)`;
+    const defaultTitle = selectedIds.length === 1
+        ? (allUsers[selectedIds[0]]?.nome_usuario || allUsers[selectedIds[0]]?.nome_completo || selectedIds[0])
+        : `Grupo (${participantsArr.length} pessoas)`;
     const groupName = selectedIds.length > 1
         ? (document.getElementById('group-name').value.trim() || defaultTitle)
         : defaultTitle;
     const submitButton = document.getElementById('submit-new-conversation');
-    
+
     try {
         submitButton.disabled = true;
         const participantsObj = {};
-        participantsArr.forEach(uid => {
-            participantsObj[uid] = true;
+        participantsArr.forEach(id => {
+            participantsObj[id] = true;
         });
         const metaRef = db.ref(`chat_metadata/${convId}`);
         const existing = await metaRef.once('value');
@@ -1130,19 +1356,22 @@ async function createNewGroup() {
                 title: groupName,
                 participants: participantsObj,
                 createdAt: Date.now(),
-                createdBy: currentUserId,
+                createdBy: uid,
                 lastMessage: '',
                 lastTimestamp: Date.now(),
                 avatar: selectedIds.length === 1 ? allUsers[selectedIds[0]]?.foto_perfil || null : null
             };
             await metaRef.set(meta);
         }
-        
+
         closeNewGroupModal();
-        await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).set({
+        await db.ref(`chat_users/${uid}/conversations/${convId}`).set({
             ...meta,
+            clearedAt: null,
             unreadCount: 0
         });
+        hiddenConversationsClearedAt.delete(String(convId));
+        saveLocalHiddenConversations(uid);
         await loadConversations();
         await openConversation(convId, meta.participants || participantsArr, meta.title || groupName);
     } catch (err) {
@@ -1271,8 +1500,9 @@ function setAudioRecordingUI(recording) {
 }
 
 async function uploadChatMedia(file, convId) {
+    const uid = resolveActiveUserId();
     if (!convId) throw new Error('Selecione uma conversa antes de enviar o arquivo.');
-    if (!currentUserId) throw new Error('Entre na sua conta antes de enviar arquivos.');
+    if (!uid) throw new Error('Entre na sua conta antes de enviar arquivos.');
     const authUser = firebase.auth().currentUser;
     if (!authUser) throw new Error('Sua sessão expirou. Entre novamente para enviar arquivos.');
 
@@ -1304,7 +1534,7 @@ async function uploadChatMedia(file, convId) {
         const fileRef = storage.ref().child(path);
         const snapshot = await fileRef.put(file, {
             contentType: mediaType,
-            customMetadata: { conversationId: convId, senderId: currentUserId }
+            customMetadata: { conversationId: convId, senderId: uid }
         });
         const url = await snapshot.ref.getDownloadURL();
         if (!url || !/^https?:\/\//i.test(url)) {
@@ -1324,23 +1554,24 @@ async function uploadChatMedia(file, convId) {
 }
 
 async function sendMessage(text = null, mediaUrl = null, mediaType = null, bookAttachment = null, targetConvId = currentConvId) {
+    const uid = resolveActiveUserId();
     const inputEl = document.getElementById('message-input');
     text = text === null
         ? (inputEl ? inputEl.value.trim() : '')
         : String(text).trim();
-    
+
     if (!text && !mediaUrl) {
         console.warn('Mensagem vazia');
         return false;
     }
-    
+
     if (!targetConvId) {
         alert('Selecione uma conversa primeiro');
         return false;
     }
-    
+
     const message = {
-        userId: currentUserId,
+        userId: uid,
         userName: currentUserName,
         text: text || '',
         mediaUrl: mediaUrl || null,
@@ -1348,38 +1579,24 @@ async function sendMessage(text = null, mediaUrl = null, mediaType = null, bookA
         timestamp: Date.now()
     };
     if (bookAttachment) message.bookAttachment = bookAttachment;
-    
+
     try {
-        console.log('=== DEBUG: Enviando Mensagem ===');
-        console.log('ConvId:', targetConvId);
-        console.log('UserId:', currentUserId);
-        console.log('Caminho:', `chat/${targetConvId}/messages`);
-        console.log('Mensagem:', message);
-        
-        // APENAS enviar mensagem - sem atualizar metadados
         await db.ref(`chat/${targetConvId}/messages`).push(message);
-        
-        // Limpar campo de input
         if (inputEl && !mediaUrl) inputEl.value = '';
-        
-        console.log('✓ Mensagem enviada com sucesso');
-        
-        // Atualizar metadados de forma assíncrona (sem bloquear envio)
         updateChatMetadata(targetConvId, text, mediaUrl, mediaType).catch(err => {
             console.warn('Não foi possível atualizar metadados:', err);
         });
         return true;
     } catch (err) {
         console.error('✗ ERRO ao enviar mensagem:', err);
-        console.error('Código de erro:', err.code);
-        console.error('Mensagem:', err.message);
         alert('Erro ao enviar mensagem: ' + err.message);
         return false;
     }
 }
 
-// Atualizar metadados da conversa de forma assíncrona
 async function updateChatMetadata(convId, text, mediaUrl, mediaType) {
+    const uid = resolveActiveUserId();
+    if (!uid) return;
     try {
         const mediaLabel = mediaType?.startsWith('audio/')
             ? 'Áudio'
@@ -1387,10 +1604,10 @@ async function updateChatMetadata(convId, text, mediaUrl, mediaType) {
                 ? 'Imagem'
                 : 'Arquivo';
         const preview = mediaUrl ? `[${mediaLabel}]` : text;
-        await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).update({
+        await db.ref(`chat_users/${uid}/conversations/${convId}`).update({
             lastMessage: preview,
             lastTimestamp: Date.now(),
-            lastMessageSenderId: currentUserId,
+            lastMessageSenderId: uid,
             unreadCount: 0
         });
     } catch (err) {
@@ -1399,30 +1616,35 @@ async function updateChatMetadata(convId, text, mediaUrl, mediaType) {
 }
 
 async function loadConversations() {
+    const uid = resolveActiveUserId();
     const convList = document.getElementById('conversations-list');
+    if (!uid) {
+        convList.innerHTML = '<div style="padding: 16px; text-align: center; color: #65676b;">Sem conversas</div>';
+        return;
+    }
     const previousOrder = Array.from(convList.children)
         .map(item => item.dataset.convId)
         .filter(Boolean);
     convList.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i></div>';
-    
-    const conversations = await safeReadRef(`chat_users/${currentUserId}/conversations`) || {};
+
+    const conversations = await safeReadRef(`chat_users/${uid}/conversations`) || {};
     convList.innerHTML = '';
 
-    if (Object.keys(conversations).length === 0) {
+    const entries = getConversationEntries(conversations, previousOrder);
+    if (entries.length === 0) {
         convList.innerHTML = '<div style="padding: 16px; text-align: center; color: #65676b;">Sem conversas</div>';
         return;
     }
-
-    const entries = getConversationEntries(conversations, previousOrder);
 
     entries.forEach(({ convId, meta }) => {
         convList.appendChild(createConversationItem(convId, meta));
     });
 }
 
-// Inscrever-se nas conversas do usuário para atualizações em tempo real
 function subscribeConversations() {
-    const ref = db.ref(`chat_users/${currentUserId}/conversations`);
+    const uid = resolveActiveUserId();
+    if (!uid) return;
+    const ref = db.ref(`chat_users/${uid}/conversations`);
     ref.off();
     let hasReceivedInitialSnapshot = false;
     ref.on('value', snap => {
@@ -1432,7 +1654,9 @@ function subscribeConversations() {
             .map(item => item.dataset.convId)
             .filter(Boolean);
         convList.innerHTML = '';
+
         Object.entries(data).forEach(([convId, meta]) => {
+            if (!meta) return;
             const timestamp = Number(meta.lastTimestamp) || 0;
             const unreadCount = Number(meta.unreadCount) || 0;
             const previousTimestamp = notificationTimestamps.get(convId);
@@ -1441,10 +1665,13 @@ function subscribeConversations() {
             const isNewConversation = hasReceivedInitialSnapshot && previousTimestamp === undefined;
             const hasNewUnread = previousUnreadCount !== undefined && unreadCount > previousUnreadCount;
             const hasNewMessage = previousTimestamp !== undefined && timestamp > previousTimestamp;
+            const hiddenForMe = isConversationHiddenForCurrentUser(convId, meta);
+
             if (
-                !conversationVisible
+                !hiddenForMe
+                && !conversationVisible
                 && meta.lastMessage
-                && meta.lastMessageSenderId !== currentUserId
+                && meta.lastMessageSenderId !== uid
                 && (hasNewMessage || hasNewUnread || (isNewConversation && unreadCount > 0))
             ) {
                 const participants = Array.isArray(meta.participants)
@@ -1462,19 +1689,20 @@ function subscribeConversations() {
             }
             notificationTimestamps.set(convId, timestamp);
             notificationUnreadCounts.set(convId, unreadCount);
-            if (conversationVisible && Number(meta.unreadCount) > 0) {
-                db.ref(`chat_users/${currentUserId}/conversations/${convId}/unreadCount`)
+            if (!hiddenForMe && conversationVisible && Number(meta.unreadCount) > 0) {
+                db.ref(`chat_users/${uid}/conversations/${convId}/unreadCount`)
                     .set(0)
                     .catch(error => console.error('Não foi possível zerar mensagens já lidas:', error));
             }
         });
-        if (Object.keys(data).length === 0) {
+
+        const entries = getConversationEntries(data, previousOrder);
+        if (entries.length === 0) {
             hasReceivedInitialSnapshot = true;
             convList.innerHTML = '<div style="padding: 16px; text-align: center; color: #65676b;">Sem conversas</div>';
             return;
         }
 
-        const entries = getConversationEntries(data, previousOrder);
         entries.forEach(({ convId, meta }) => {
             const visibleMeta = isConversationVisible(convId)
                 ? { ...meta, unreadCount: 0 }
@@ -1486,6 +1714,7 @@ function subscribeConversations() {
 }
 
 async function openConversation(convId, participants, title) {
+    const uid = resolveActiveUserId();
     if (activeMessagesQuery && activeMessageAddedHandler) {
         activeMessagesQuery.off('child_added', activeMessageAddedHandler);
     }
@@ -1497,13 +1726,13 @@ async function openConversation(convId, participants, title) {
     activeMessageAddedHandler = null;
     activeMessageRemovedHandler = null;
     currentConvId = convId;
+    updateDeleteConversationButtonState();
     conversationBookClub = null;
     renderBookClubPanel(null);
     document.body.classList.add('mobile-chat-open');
-    
-    // Converter participants para array se for objeto
+
     let participantsArray = Array.isArray(participants)
-        ? participants 
+        ? participants
         : Object.keys(participants || {});
     const inferredOtherId = getOtherParticipantId(convId, participantsArray);
     if (inferredOtherId && !participantsArray.includes(inferredOtherId)) {
@@ -1511,8 +1740,7 @@ async function openConversation(convId, participants, title) {
     }
     currentParticipants = participantsArray;
     watchConversationPresence(participantsArray);
-    
-    // Mostrar área de mensagens e manter a barra de composição fixa em baixo
+
     document.getElementById('empty-state').style.display = 'none';
     document.getElementById('messages-area').style.display = 'flex';
     document.getElementById('compose-section').style.display = 'flex';
@@ -1524,12 +1752,14 @@ async function openConversation(convId, participants, title) {
             messagesArea.scrollTop = messagesArea.scrollHeight;
         }
     });
+
     const otherId = getOtherParticipantId(convId, participantsArray);
     const otherUser = otherId ? allUsers[otherId] : null;
     const displayTitle = otherUser
         ? getParticipantDisplayName(otherUser, otherId)
         : title || participantsArray.join(', ');
     document.getElementById('header-name').textContent = displayTitle;
+
     try {
         const metadataSnapshot = await db.ref(`chat_metadata/${convId}`).once('value');
         if (currentConvId !== convId) return;
@@ -1538,37 +1768,36 @@ async function openConversation(convId, participants, title) {
     } catch (error) {
         console.warn('Não foi possível carregar o livro do clube:', error);
     }
-    
-    // Atualizar avatares no header
+
     const avatarEl = document.getElementById('header-avatar');
     if (otherUser?.foto_perfil) {
         avatarEl.innerHTML = `<img src="${otherUser.foto_perfil}" alt="avatar">`;
     } else {
         avatarEl.innerHTML = '<i class="fas fa-user"></i>';
     }
-    
-    // Atualizar sidebar - marcar conversa como ativa
+
     document.querySelectorAll('.conversation-item').forEach(el => el.classList.remove('active'));
     const activeItem = document.querySelector(`.conversation-item[data-conv-id="${convId}"]`);
     if (activeItem) {
         activeItem.classList.add('active');
     }
-    
-    // Carregar mensagens
+
     const messagesArea = document.getElementById('messages-area');
     messagesArea.innerHTML = '';
-    
+
     const messagesRef = db.ref(`chat/${convId}/messages`);
-    
-    // Limpar e recarregar
     const snapshot = await messagesRef.limitToLast(200).once('value');
     if (currentConvId !== convId) return;
+
     const messagesQuery = messagesRef.limitToLast(1);
     const renderedMessageIds = new Set();
     if (snapshot.exists()) {
         const msgs = [];
         snapshot.forEach(child => {
-            msgs.push({ id: child.key, message: child.val() });
+            const val = child.val();
+            if (val && !isMessageHiddenForCurrentUser(convId, val)) {
+                msgs.push({ id: child.key, message: val });
+            }
         });
         msgs.sort((a, b) => a.message.timestamp - b.message.timestamp);
         msgs.forEach(({ id, message }) => {
@@ -1576,16 +1805,15 @@ async function openConversation(convId, participants, title) {
             renderMessage(message, messagesArea, id, convId);
         });
     }
-    
-    // Listener para novas mensagens
+
     const messageAddedHandler = snap => {
         if (currentConvId !== convId || activeMessagesQuery !== messagesQuery) return;
         const msg = snap.val();
-        if (msg && !renderedMessageIds.has(snap.key)) {
+        if (msg && !isMessageHiddenForCurrentUser(convId, msg) && !renderedMessageIds.has(snap.key)) {
             renderedMessageIds.add(snap.key);
             renderMessage(msg, messagesArea, snap.key, convId);
-            if (msg.userId !== currentUserId && isConversationVisible(convId)) {
-                db.ref(`chat_users/${currentUserId}/conversations/${convId}/unreadCount`)
+            if (msg.userId !== uid && isConversationVisible(convId)) {
+                db.ref(`chat_users/${uid}/conversations/${convId}/unreadCount`)
                     .set(0)
                     .catch(error => console.error('Não foi possível marcar a mensagem como lida:', error));
             }
@@ -1603,17 +1831,20 @@ async function openConversation(convId, participants, title) {
     activeMessageRemovedHandler = messageRemovedHandler;
     messagesQuery.on('child_added', messageAddedHandler);
     messagesRef.on('child_removed', messageRemovedHandler);
-    // Zerar contador de não lidas para esta conversa ao abrir
-    try {
-        db.ref(`chat_users/${currentUserId}/conversations/${convId}/unreadCount`).set(0);
-    } catch (e) { /* ignore */ }
-    
+
+    if (uid) {
+        try {
+            db.ref(`chat_users/${uid}/conversations/${convId}/unreadCount`).set(0);
+        } catch (e) { /* ignore */ }
+    }
+
     messagesArea.scrollTop = messagesArea.scrollHeight;
 }
 
 function renderMessage(msg, container, messageId, convId) {
+    const uid = resolveActiveUserId();
     const div = document.createElement('div');
-    const isSent = msg.userId === currentUserId;
+    const isSent = msg.userId === uid;
     div.className = 'message ' + (isSent ? 'sent' : 'received');
     div.dataset.messageId = messageId;
     div.dataset.conversationId = convId;
@@ -1899,6 +2130,13 @@ function escapeHtml(text) {
 
 // ===== INIT =====
 document.addEventListener('DOMContentLoaded', async () => {
+    updateDeleteConversationButtonState();
+    loadLocalHiddenConversations(resolveActiveUserId());
+
+    document.getElementById('delete-conversation-modal')?.addEventListener('click', event => {
+        if (event.target.id === 'delete-conversation-modal') closeDeleteConversationModal();
+    });
+
     document.getElementById('book-club-search')?.addEventListener('input', async () => {
         try {
             renderBookClubBooks(await getBookCatalog());
@@ -1913,37 +2151,52 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const authUser = await new Promise(resolve => {
         let unsubscribe = () => {};
+        const timer = setTimeout(() => {
+            unsubscribe();
+            resolve(firebase.auth?.().currentUser || null);
+        }, 4000);
         unsubscribe = firebase.auth().onAuthStateChanged(user => {
+            clearTimeout(timer);
             unsubscribe();
             resolve(user);
         });
     });
-    if (!authUser) {
+
+    if (authUser && typeof PoefoAuthProfile !== 'undefined') {
+        try {
+            const profile = await PoefoAuthProfile.findByAuthUid(authUser.uid);
+            if (profile) {
+                if (profile.data?.bloqueado === true) {
+                    await firebase.auth().signOut();
+                    window.location.replace('/login');
+                    return;
+                }
+                PoefoAuthProfile.saveSession(profile, authUser);
+                currentUserId = profile.id;
+                currentUserName = profile.data.nome_usuario || profile.data.nome_completo || currentUserName;
+                currentUserAvatar = profile.data.foto_perfil || currentUserAvatar;
+                const storedSilentMode = localStorage.getItem(`chatSilentMode:${currentUserId}`);
+                chatSilentMode = typeof profile.data.chatSilentMode === 'boolean'
+                    ? profile.data.chatSilentMode
+                    : storedSilentMode === 'true';
+            }
+        } catch (err) {
+            console.warn('Falha ao resolver perfil por authUid, usando sessão local:', err);
+        }
+    }
+
+    if (!resolveActiveUserId()) {
         window.location.replace('/login');
         return;
     }
 
-    const profile = await PoefoAuthProfile.findByAuthUid(authUser.uid);
-    if (!profile || profile.data.bloqueado === true) {
-        await firebase.auth().signOut();
-        window.location.replace('/login');
-        return;
-    }
-    PoefoAuthProfile.saveSession(profile, authUser);
-    currentUserId = profile.id;
-    currentUserName = profile.data.nome_usuario || profile.data.nome_completo || currentUserName;
-    currentUserAvatar = profile.data.foto_perfil || currentUserAvatar;
-    const storedSilentMode = localStorage.getItem(`chatSilentMode:${currentUserId}`);
-    chatSilentMode = typeof profile.data.chatSilentMode === 'boolean'
-        ? profile.data.chatSilentMode
-        : storedSilentMode === 'true';
+    await syncHiddenConversationsFromDb(currentUserId);
     startPresenceTracking();
 
     document.getElementById('mobile-chat-back')?.addEventListener('click', closeMobileConversation);
     document.getElementById('chat-notifications-toggle')?.addEventListener('click', enableChatNotifications);
 
-    // Carregar usuários primeiro
-    allUsers = (await safeReadRef('usuarios')) || {};
+    allUsers = (await safeReadRef('usuarios', 8000)) || {};
     const pendingBookInviteJson = sessionStorage.getItem('pendingBookChatInvite');
     if (pendingBookInviteJson) {
         try {
@@ -1969,7 +2222,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.body.classList.remove('book-invite-mode');
         loadConversations();
     });
-    
+
     const pendingChallenge = sessionStorage.getItem('pendingGameChallenge');
     if (pendingChallenge) {
         try {
@@ -2026,24 +2279,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         loadConversations();
     });
 
-    // Se aberto de um clique em "Mensagem" do visualizador
     const preOther = sessionStorage.getItem('chatWithUserId');
     const preOtherName = sessionStorage.getItem('chatWithUserName');
-    
-        if (preOther) {
-        // Se vindo do visualizador, criar conversa antes de carregar lista
+
+    if (preOther) {
         const participants = [currentUserId, preOther];
         const convId = getConvIdFromParticipants(participants);
-        
-        // Buscar dados do outro usuário
+
         const otherUserData = allUsers[preOther] || {};
         const finalName = preOtherName || otherUserData.nome_usuario || otherUserData.nome_completo || preOther;
-        
-        // Converter participants para objeto (requerido pelas regras de segurança)
+
         const participantsObj = {};
         participants.forEach(uid => participantsObj[uid] = true);
-        
-        // Criar/atualizar entry se não existir
+
         const proposedMeta = {
             title: finalName,
             participants: participantsObj,
@@ -2053,26 +2301,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             lastTimestamp: Date.now(),
             avatar: otherUserData.foto_perfil || null
         };
-        
+
         try {
             const metaRef = db.ref(`chat_metadata/${convId}`);
             const existingMeta = await metaRef.once('value');
             const meta = existingMeta.val() || proposedMeta;
             if (!existingMeta.exists()) await metaRef.set(meta);
-            // Adicionar apenas para o usuário autenticado
             await db.ref(`chat_users/${currentUserId}/conversations/${convId}`).set({ ...meta, unreadCount: 0 });
-            // O outro usuário verá a conversa quando abrir o chat (síncrona via listeners)
         } catch (err) {
             console.warn('Erro ao criar conversa inicial:', err);
         }
-        
-        // Carregar conversas (que agora incluirá a nova)
-            // Inscrever e carregar conversas (agora incluirá a nova)
-            subscribeConversations();
-        
-        // Abrir a conversa selecionada
+
+        subscribeConversations();
         openConversation(convId, participants, finalName);
-        
+
         const challengeText = sessionStorage.getItem('pendingGameChallengeText');
         if (challengeText) {
             setTimeout(() => {
@@ -2081,11 +2323,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             sessionStorage.removeItem('pendingGameChallengeText');
         }
 
-        // Limpar sessionStorage
         sessionStorage.removeItem('chatWithUserId');
         sessionStorage.removeItem('chatWithUserName');
     } else {
-        // Se não vindo do visualizador, inscrever e carregar conversas em tempo real
         subscribeConversations();
     }
 
@@ -2106,8 +2346,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             );
         }
     }
-    
-    // Search
+
     document.getElementById('search-convs')?.addEventListener('input', (e) => {
         const query = e.target.value.toLowerCase();
         document.querySelectorAll('.conversation-item').forEach(item => {
@@ -2115,13 +2354,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             item.style.display = name.includes(query) ? '' : 'none';
         });
     });
-    
-    // Enviar mensagem ao clicar botao
+
     document.getElementById('send-btn')?.addEventListener('click', () => {
         sendMessage();
     });
-    
-    // Enviar mensagem ao pressionar Enter
+
     document.getElementById('message-input')?.addEventListener('keypress', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -2129,12 +2366,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-        updateNotificationsButton();
-        if (Notification.permission === 'granted') {
-            registerFcmAndSaveToken().catch(error => {
-                console.error('Não foi possível restaurar o registro de notificações push:', error);
-                sessionStorage.removeItem('chatFcmTokenReady');
-                updateNotificationsButton();
-            });
-        }
+    updateNotificationsButton();
+    if (Notification.permission === 'granted') {
+        registerFcmAndSaveToken().catch(error => {
+            console.error('Não foi possível restaurar o registro de notificações push:', error);
+            sessionStorage.removeItem('chatFcmTokenReady');
+            updateNotificationsButton();
+        });
+    }
 });
