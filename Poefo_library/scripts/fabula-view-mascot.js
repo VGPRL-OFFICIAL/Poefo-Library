@@ -631,7 +631,7 @@
     `;
   }
 
-  // 4. HTML DO WIDGET FLUTUANTE (Com o Botão de Minimizar em formato de casinha 🏠)
+  // 4.   BLOCO DE HTML DO WIDGET FLUTUANTE (Com o Botão de Minimizar em formato de casinha 🏠)
   const widgetHTML = `
     <div id="fabula-widget-root" aria-live="polite">
       <div id="fabula-quick-menu" class="fabula-quick-menu" role="menu">
@@ -641,6 +641,7 @@
         </div>
         <div id="fabula-quick-menu-list" style="display:flex; flex-direction:column; gap:4px; max-height:220px; overflow-y:auto;"></div>
       </div>
+      
       <div id="fabula-speech-bubble" class="fabula-speech-bubble">Estou apenas observando seu progresso! 🦊✨</div>
       <div class="fabula-avatar-container">
         <button id="fabula-minimize-btn" class="fabula-minimize-btn" type="button" title="Minimizar (Entrar na casinha)">🏠</button>
