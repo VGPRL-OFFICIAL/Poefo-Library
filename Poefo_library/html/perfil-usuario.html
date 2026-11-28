@@ -5,9 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title id="page-title">Perfil</title>
-       <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="stylesheet" href="../style/style_perfil.css">
     <link rel="stylesheet" href="../style/style_theme.css">
+    <link rel="stylesheet" href="../style/style_estante.css">
     <script src="../scripts/theme.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
@@ -22,7 +23,6 @@
             </button>
         </header>
 
-        
         <div id="profile-main">
             <div class="post-item placeholder">
                 <span>Carregando Perfil...</span>
@@ -30,7 +30,6 @@
         </div>
     </div>
 
-    
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="../scripts/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -42,8 +41,22 @@
         const db = firebase.database();
 
         const ALL_POSTS_DATA_URL = 'https://firebasestorage.googleapis.com/v0/b/captu-libraly.firebasestorage.app/o/livros_json%2Fposts.json?alt=media&token=e7b7b6fb-275a-45e3-9482-7830189c671f';
+        const LIVROS_API_URL = 'https://firebasestorage.googleapis.com/v0/b/captu-libraly.firebasestorage.app/o/livros_json%2Flivros.json?alt=media&token=3eaf739c-b9fc-45b7-ab15-800d9058655a';
 
-        // Aqui eu trato as leituras do perfil sem ocultar erros inesperados.
+        const SHELF_STATUS_LABELS = {
+            lido: 'Já Lido',
+            adquirido: 'Adquirido',
+            futuro: 'Futuro'
+        };
+
+        let allPlatformBooks = [];
+        let targetShelfMap = {};
+        let shelfLoaded = false;
+        let activeShelfStatus = 'todos';
+        let activeShelfGenre = 'todos';
+        let currentTargetUid = null;
+        let currentIsOwnProfile = false;
+
         async function safeReadRef(path) {
             try {
                 const snap = await db.ref(path).once('value');
@@ -125,6 +138,192 @@
             }
         }
 
+        function getVisitorBooksPerShelf() {
+            if (window.innerWidth < 600) return 2;
+            if (window.innerWidth < 960) return 4;
+            return 6;
+        }
+
+        function populateVisitorShelfGenres() {
+            const select = document.getElementById('visitor-shelf-genre-filter');
+            if (!select) return;
+
+            select.innerHTML = `<option value="todos">Todos os gêneros</option>`;
+            const selectedBooks = allPlatformBooks.filter(b => Boolean(targetShelfMap[String(b.id)]));
+            const genres = [...new Set(selectedBooks.map(b => b.genero).filter(Boolean))];
+
+            genres.forEach(genre => {
+                const opt = document.createElement('option');
+                opt.value = genre;
+                opt.textContent = genre;
+                select.appendChild(opt);
+            });
+        }
+
+        function renderVisitorBookshelf() {
+            const wrapper = document.getElementById('visitor-bookshelf-wrapper');
+            if (!wrapper) return;
+
+            let shelfBooks = allPlatformBooks
+                .filter(book => Boolean(targetShelfMap[String(book.id)]))
+                .map(book => ({
+                    ...book,
+                    shelfStatus: targetShelfMap[String(book.id)].status || 'adquirido'
+                }));
+
+            if (activeShelfStatus !== 'todos') {
+                shelfBooks = shelfBooks.filter(b => b.shelfStatus === activeShelfStatus);
+            }
+
+            if (activeShelfGenre !== 'todos') {
+                shelfBooks = shelfBooks.filter(b => b.genero === activeShelfGenre);
+            }
+
+            if (shelfBooks.length === 0) {
+                const hasBooks = Object.keys(targetShelfMap).length > 0;
+                wrapper.innerHTML = `
+                    <div class="empty-shelf-state">
+                        <h3>${hasBooks ? 'Nenhum livro neste filtro' : 'Estante vazia'}</h3>
+                        <p>${hasBooks
+                            ? 'Tente selecionar outra tag ou gênero.'
+                            : (currentIsOwnProfile
+                                ? 'Você ainda não selecionou livros para sua estante.'
+                                : 'Este leitor ainda não adicionou livros à estante.')}</p>
+                        ${(!hasBooks && currentIsOwnProfile)
+                            ? `<a href="/estante" class="btn-empty-action" style="display:inline-block;text-decoration:none;">Organizar Minha Estante</a>`
+                            : ''}
+                    </div>
+                `;
+                return;
+            }
+
+            const perShelf = getVisitorBooksPerShelf();
+            const shelves = [];
+            for (let i = 0; i < shelfBooks.length; i += perShelf) {
+                shelves.push(shelfBooks.slice(i, i + perShelf));
+            }
+
+            wrapper.innerHTML = shelves.map(rowBooks => `
+                <div class="shelf-row">
+                    <div class="shelf-books-track">
+                        ${rowBooks.map(book => `
+                            <div class="shelf-book-card" onclick="openVisitorShelfBook('${encodeURIComponent(JSON.stringify(book))}')">
+                                <div class="shelf-book-cover-box">
+                                    <span class="book-status-tag tag-${book.shelfStatus}">
+                                        ${SHELF_STATUS_LABELS[book.shelfStatus]}
+                                    </span>
+                                    <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                                    ${currentIsOwnProfile ? `
+                                        <div class="quick-tag-switcher" onclick="event.stopPropagation()">
+                                            <button type="button" class="quick-tag-btn" onclick="quickChangeVisitorShelfStatus('${book.id}', 'lido')">Lido</button>
+                                            <button type="button" class="quick-tag-btn" onclick="quickChangeVisitorShelfStatus('${book.id}', 'adquirido')">Adq.</button>
+                                            <button type="button" class="quick-tag-btn" onclick="quickChangeVisitorShelfStatus('${book.id}', 'futuro')">Futuro</button>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                                <div class="shelf-book-meta">
+                                    <div class="shelf-book-title" title="${book.titulo}">${book.titulo}</div>
+                                    <div class="shelf-book-author">${book.autor || 'Autor desconhecido'}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadTargetUserShelf() {
+            const wrapper = document.getElementById('visitor-bookshelf-wrapper');
+            const localKey = `poefo_estante_${currentTargetUid}`;
+
+            try {
+                const [booksRes, dbShelf] = await Promise.all([
+                    fetch(LIVROS_API_URL),
+                    safeReadRef(`usuarios/${currentTargetUid}/minha_estante`)
+                ]);
+
+                if (!booksRes.ok) throw new Error('Erro ao carregar livros da plataforma');
+                allPlatformBooks = await booksRes.json();
+
+                if (dbShelf) {
+                    targetShelfMap = dbShelf;
+                    if (currentIsOwnProfile) {
+                        localStorage.setItem(localKey, JSON.stringify(targetShelfMap));
+                    }
+                } else if (currentIsOwnProfile) {
+                    const cached = localStorage.getItem(localKey);
+                    targetShelfMap = cached ? JSON.parse(cached) : {};
+                } else {
+                    targetShelfMap = {};
+                }
+
+                populateVisitorShelfGenres();
+                shelfLoaded = true;
+                renderVisitorBookshelf();
+            } catch (error) {
+                console.error('Erro ao carregar estante do usuário:', error);
+                if (wrapper) {
+                    wrapper.innerHTML = `
+                        <div class="empty-shelf-state">
+                            <h3>Erro ao carregar a estante</h3>
+                            <p>Não foi possível obter os livros agora.</p>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        window.quickChangeVisitorShelfStatus = async (bookId, newStatus) => {
+            if (!currentIsOwnProfile) return;
+            const id = String(bookId);
+            if (!targetShelfMap[id]) return;
+
+            targetShelfMap[id] = {
+                ...targetShelfMap[id],
+                status: newStatus,
+                atualizado_em: Date.now()
+            };
+
+            localStorage.setItem(`poefo_estante_${currentTargetUid}`, JSON.stringify(targetShelfMap));
+            renderVisitorBookshelf();
+
+            try {
+                await db.ref(`usuarios/${currentTargetUid}/minha_estante`).set(targetShelfMap);
+            } catch (err) {
+                console.warn('Erro ao salvar status no Firebase:', err);
+            }
+        };
+
+        window.openVisitorShelfBook = (encodedBook) => {
+            const bookData = JSON.parse(decodeURIComponent(encodedBook));
+            sessionStorage.setItem('selectedBook', JSON.stringify(bookData));
+            window.location.href = '/livro';
+        };
+
+        async function switchProfileTab(tabName) {
+            const tabLinks = document.querySelectorAll('.nav-abas-perfil .aba-item');
+            const postsGrid = document.getElementById('public-posts-grid');
+            const estanteSection = document.getElementById('visitor-estante-container');
+
+            tabLinks.forEach(link => {
+                link.classList.toggle('ativo', link.getAttribute('data-tab') === tabName);
+            });
+
+            if (tabName === 'estante') {
+                if (postsGrid) postsGrid.style.display = 'none';
+                if (estanteSection) estanteSection.style.display = 'block';
+
+                if (!shelfLoaded) {
+                    await loadTargetUserShelf();
+                } else {
+                    renderVisitorBookshelf();
+                }
+            } else {
+                if (estanteSection) estanteSection.style.display = 'none';
+                if (postsGrid) postsGrid.style.display = '';
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             const urlParams = new URLSearchParams(window.location.search);
             let targetUid = urlParams.get('uid');
@@ -135,6 +334,8 @@
                 profileMain.innerHTML = `<div class="post-item placeholder"><span>Erro: Perfil não encontrado ou inválido.</span></div>`;
                 return;
             }
+
+            currentTargetUid = String(targetUid);
 
             try {
                 const userVal = await safeReadRef(`usuarios/${targetUid}`);
@@ -147,7 +348,8 @@
                 const viewerUid = sessionStorage.getItem('currentUserId')
                     || localStorage.getItem('currentUserId')
                     || null;
-                const isOwnProfile = viewerUid && viewerUid === String(targetUid);
+                const isOwnProfile = Boolean(viewerUid && viewerUid === String(targetUid));
+                currentIsOwnProfile = isOwnProfile;
 
                 const [totalFollowers, totalFollowing] = await Promise.all([
                     readRelationshipCount(`followers/${targetUid}`),
@@ -158,7 +360,6 @@
                 const score = Math.max(0, Number(data.pontuacao_total) || 0);
                 const readingDuration = formatReadingDuration(data.horas_lidas_segundos);
 
-                // Renderiza o novo esqueleto estético baseado no arquivo style_perfil.css
                 const profileHtml = `
                     <div class="perfil-card-container">
                         <section class="perfil-header-block">
@@ -174,7 +375,6 @@
                             </div>
                         </section>
 
-                        
                         <section class="estatisticas-container perfil-social-stats" aria-label="Estatísticas do perfil">
                             <div class="stat-box">
                                 <span class="stat-numero" id="stat-posts">0</span>
@@ -228,16 +428,72 @@
                         </section>
 
                         <nav class="nav-abas-perfil">
-                            <a href="#" class="aba-item ativo">Publicações</a>
+                            <a href="#" class="aba-item ativo" data-tab="posts">Publicações</a>
+                            <a href="#" class="aba-item" data-tab="estante">Estante</a>
                         </nav>
 
                         <main class="grid-galeria-posts" id="public-posts-grid">
                             <div class="post-item placeholder"><span>Carregando publicações...</span></div>
                         </main>
+
+                        <section class="profile-estante-tab" id="visitor-estante-container" style="display: none;" aria-label="Estante de livros">
+                            <div class="shelf-controls-bar">
+                                <div class="status-filters" id="visitor-shelf-status-filters">
+                                    <button type="button" class="status-chip active" data-status="todos">Todos</button>
+                                    <button type="button" class="status-chip" data-status="lido">
+                                        <span class="dot dot-lido"></span> Já Lidos
+                                    </button>
+                                    <button type="button" class="status-chip" data-status="adquirido">
+                                        <span class="dot dot-adquirido"></span> Adquiridos
+                                    </button>
+                                    <button type="button" class="status-chip" data-status="futuro">
+                                        <span class="dot dot-futuro"></span> Leituras Futuras
+                                    </button>
+                                </div>
+
+                                <select id="visitor-shelf-genre-filter" class="shelf-genre-select" aria-label="Filtrar por gênero">
+                                    <option value="todos">Todos os gêneros</option>
+                                </select>
+                            </div>
+
+                            <div class="bookshelf-wrapper" id="visitor-bookshelf-wrapper">
+                                <div class="shelf-loading">Carregando estante...</div>
+                            </div>
+                        </section>
                     </div>
                 `;
 
                 profileMain.innerHTML = profileHtml;
+
+                // Eventos das abas (Publicações vs Estante)
+                document.querySelectorAll('.nav-abas-perfil .aba-item').forEach(tabLink => {
+                    tabLink.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        switchProfileTab(tabLink.getAttribute('data-tab'));
+                    });
+                });
+
+                // Eventos dos filtros da Estante
+                document.querySelectorAll('#visitor-shelf-status-filters .status-chip').forEach(chip => {
+                    chip.addEventListener('click', () => {
+                        document.querySelectorAll('#visitor-shelf-status-filters .status-chip').forEach(c => c.classList.remove('active'));
+                        chip.classList.add('active');
+                        activeShelfStatus = chip.dataset.status;
+                        renderVisitorBookshelf();
+                    });
+                });
+
+                document.getElementById('visitor-shelf-genre-filter')?.addEventListener('change', (e) => {
+                    activeShelfGenre = e.target.value;
+                    renderVisitorBookshelf();
+                });
+
+                window.addEventListener('resize', () => {
+                    const estanteEl = document.getElementById('visitor-estante-container');
+                    if (shelfLoaded && estanteEl && estanteEl.style.display !== 'none') {
+                        renderVisitorBookshelf();
+                    }
+                });
 
                 // Configura o botão próprio de redirecionamento ou ativa os listeners
                 if (isOwnProfile) {
@@ -289,7 +545,6 @@
                             }
                         });
                     }
-
                 }
 
                 if (!isOwnProfile && viewerUid) {
@@ -299,8 +554,6 @@
                         sessionStorage.setItem('chatWithUserName', data.nome_usuario || data.nome_completo || targetUid);
                         window.location.href = '/chat';
                     });
-
-                 
                 }
 
                 // Renderização dinâmica do feed de posts filtrado por ID

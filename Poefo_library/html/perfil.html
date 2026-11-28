@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="../style/style_perfil.css"> 
     <link rel="stylesheet" href="../style/style_theme.css">
     <script src="../scripts/theme.js"></script>
-    
+    <link rel="stylesheet" href="../style/style_estante.css">
     
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="../scripts/firebase-config.js"></script>
@@ -19,7 +19,6 @@
 </head>
 <body>
 
-    
     <div id="custom-modal" class="custom-modal">
         <div class="modal-content">
             <p id="modal-message"></p>
@@ -58,7 +57,6 @@
                 </div>
             </section>
 
-            
             <section class="estatisticas-container">
                 <div class="stat-box">
                     <span class="stat-numero" id="stat-seguidores">0</span>
@@ -82,6 +80,7 @@
                 <button id="btn-editar-salvar" class="btn-gradiente btn-follow">Editar Perfil</button>
                 <button id="btn-logout" class="btn-gradiente btn-message">Sair</button>
             </section>
+
             <section class="perfil-progress-section" aria-label="Seu progresso de leitura">
                 <div class="perfil-progress-heading">
                     <span class="perfil-progress-eyebrow">SUA JORNADA</span>
@@ -107,25 +106,92 @@
                 </div>
             </section>
 
-            
+            <!-- Abas de Navegação + Botão Lápis da Estante à Direita -->
             <nav class="nav-abas-perfil">
-                <a href="#" class="aba-item ativo" data-tab="posts">Photo</a>
-                <a href="#" class="aba-item" data-tab="anexos">Video</a>
+                <div class="abas-esquerda">
+                    <a href="#" class="aba-item ativo" data-tab="posts">Publicações</a>
+                    <a href="#" class="aba-item" data-tab="estante">Estante</a>
+                </div>
+                <a href="..//html/estante.html" id="btn-edit-estante-tab" class="aba-edit-btn" style="display: none;" title="Editar estante" aria-label="Editar estante">
+                    <i class="fas fa-pencil-alt" aria-hidden="true"></i>
+                </a>
             </nav>
             
-            
+            <!-- Conteúdo da Aba: Publicações -->
             <main class="grid-galeria-posts" id="grid-posts-container">
-                
                 <div class="post-item placeholder" id="posts-placeholder">
                     <span>Nenhum Post Encontrado</span>
                 </div>
             </main>
+
+            <!-- Conteúdo da Aba: Minha Estante -->
+            <section class="profile-estante-tab" id="profile-estante-container" style="display: none;" aria-label="Estante de livros">
+                <div class="shelf-controls-bar">
+                    <div class="status-filters" id="profile-shelf-status-filters">
+                        <button type="button" class="status-chip active" data-status="todos">Todos</button>
+                        <button type="button" class="status-chip" data-status="lido">
+                            <span class="dot dot-lido"></span> Já Lidos
+                        </button>
+                        <button type="button" class="status-chip" data-status="adquirido">
+                            <span class="dot dot-adquirido"></span> Adquiridos
+                        </button>
+                        <button type="button" class="status-chip" data-status="futuro">
+                            <span class="dot dot-futuro"></span> Leituras Futuras
+                        </button>
+                    </div>
+
+                    <select id="profile-shelf-genre-filter" class="shelf-genre-select" aria-label="Filtrar por gênero">
+                        <option value="todos">Todos os gêneros</option>
+                    </select>
+                </div>
+
+                <div class="bookshelf-wrapper" id="profile-bookshelf-wrapper">
+                    <div class="shelf-loading">Carregando estante...</div>
+                </div>
+            </section>
         </div>
     </div>
 
+    <style>
+        .nav-abas-perfil {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .nav-abas-perfil .abas-esquerda {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .aba-edit-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+            background: var(--card-bg, #ffffff);
+            color: var(--text-primary, #111111);
+            text-decoration: none;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+            transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .aba-edit-btn:hover {
+            transform: translateY(-1px);
+            opacity: 0.88;
+        }
+    </style>
+
 <script>
-    // URL estática para os posts
+    // URLs estáticas
     const POSTS_JSON_URL = 'https://firebasestorage.googleapis.com/v0/b/captu-libraly.firebasestorage.app/o/livros_json%2Fposts.json?alt=media&token=e7b7b6fb-275a-45e3-9482-7830189c671f';
+    const LIVROS_API_URL = 'https://firebasestorage.googleapis.com/v0/b/captu-libraly.firebasestorage.app/o/livros_json%2Flivros.json?alt=media&token=3eaf739c-b9fc-45b7-ab15-800d9058655a';
 
     // === CONFIGURAÇÃO DO FIREBASE ===
     if (!firebase.apps.length) firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
@@ -142,7 +208,20 @@
     if (!sessionStorage.getItem('currentUserId') && currentUserId) {
         sessionStorage.setItem('currentUserId', currentUserId);
     }
-    let allUserPosts = []; 
+    let allUserPosts = [];
+
+    // Estado da Estante no Perfil
+    let allPlatformBooks = [];
+    let userShelfMap = {};
+    let shelfLoaded = false;
+    let activeShelfStatus = 'todos';
+    let activeShelfGenre = 'todos';
+
+    const SHELF_STATUS_LABELS = {
+        lido: 'Já Lido',
+        adquirido: 'Adquirido',
+        futuro: 'Futuro'
+    };
 
     // Elementos de Display
     const displayUsername = document.getElementById('display-username');
@@ -159,9 +238,12 @@
     const btnChangePhoto = document.getElementById('btn-change-photo');
     const inputPhotoUpload = document.getElementById('foto-perfil-upload');
     const btnLogout = document.getElementById('btn-logout');
+    const btnEditEstanteTab = document.getElementById('btn-edit-estante-tab');
 
-    // Containers de Posts e Navegação
+    // Containers de Posts, Estante e Navegação
     const gridPostsContainer = document.getElementById('grid-posts-container');
+    const profileEstanteContainer = document.getElementById('profile-estante-container');
+    const profileBookshelfWrapper = document.getElementById('profile-bookshelf-wrapper');
     const navItems = document.querySelectorAll('.nav-abas-perfil .aba-item');
     const postsPlaceholder = document.getElementById('posts-placeholder');
     
@@ -196,9 +278,6 @@
         return minutes ? `${hours}h ${minutes}min` : `${hours}h`;
     }
 
-    /**
-     * Exibe um modal customizado no lugar de alert().
-     */
     function showCustomMessage(message) {
         const modal = document.getElementById('custom-modal');
         const modalMessage = document.getElementById('modal-message');
@@ -238,7 +317,6 @@
                 return;
             }
 
-            // Exibir dados dinâmicos do Firebase nos campos novos
             displayUsername.textContent = `@${userData.nome_usuario || 'username'}`;
             displayNomeCompleto.textContent = userData.nome_completo || 'Nome do Usuário';
             displayBio.textContent = userData.bio && userData.bio.trim() !== '' ? userData.bio : 'Localização não definida';
@@ -251,11 +329,9 @@
                 loadRelationshipCount(`follows/${currentUserId}`, statFollowing)
             ]);
             
-            // Preencher inputs de edição
             editNomeCompleto.value = userData.nome_completo || '';
             editBio.value = userData.bio || '';
 
-            // Carregar posts e exibir a aba padrão
             await fetchUserPosts();
             handleTabSwitch('posts'); 
             
@@ -284,10 +360,9 @@
                 return false;
             });
             
-            // Atualiza as chaves reais de contagem de Posts e Likes (Preenchendo "Following")
             statPosts.textContent = allUserPosts.length;
             const totalLikes = allUserPosts.reduce((sum, post) => sum + (post.likes || 0), 0);
-            statLikes.textContent = totalLikes; // Vinculado dinamicamente ao container 'Following'
+            statLikes.textContent = totalLikes;
 
         } catch (error) {
             console.error("Erro ao carregar posts do usuário:", error);
@@ -333,7 +408,166 @@
         });
     }
 
-    function handleTabSwitch(tabName) {
+    // === CARREGAMENTO E RENDERIZAÇÃO DA ESTANTE NO PERFIL ===
+    async function loadUserShelfForProfile() {
+        const targetId = new URLSearchParams(window.location.search).get('uid')
+            || new URLSearchParams(window.location.search).get('id')
+            || sessionStorage.getItem('viewedUserId')
+            || currentUserId;
+
+        const localKey = `poefo_estante_${targetId || 'guest'}`;
+
+        try {
+            const [booksRes, shelfSnap] = await Promise.all([
+                fetch(LIVROS_API_URL),
+                targetId ? database.ref(`usuarios/${targetId}/minha_estante`).once('value') : Promise.resolve(null)
+            ]);
+
+            if (!booksRes.ok) throw new Error('Erro ao carregar livros da plataforma');
+            allPlatformBooks = await booksRes.json();
+
+            const dbShelf = shelfSnap ? shelfSnap.val() : null;
+            if (dbShelf) {
+                userShelfMap = dbShelf;
+                localStorage.setItem(localKey, JSON.stringify(userShelfMap));
+            } else {
+                const cached = localStorage.getItem(localKey);
+                userShelfMap = cached ? JSON.parse(cached) : {};
+            }
+
+            populateProfileShelfGenres();
+            shelfLoaded = true;
+            renderProfileBookshelf(targetId);
+        } catch (error) {
+            console.error('Erro ao carregar estante no perfil:', error);
+            profileBookshelfWrapper.innerHTML = `
+                <div class="empty-shelf-state">
+                    <h3>Erro ao carregar a estante</h3>
+                    <p>Não foi possível obter os livros agora.</p>
+                </div>
+            `;
+        }
+    }
+
+    function populateProfileShelfGenres() {
+        const select = document.getElementById('profile-shelf-genre-filter');
+        if (!select) return;
+
+        select.innerHTML = `<option value="todos">Todos os gêneros</option>`;
+        const selectedBooks = allPlatformBooks.filter(b => Boolean(userShelfMap[String(b.id)]));
+        const genres = [...new Set(selectedBooks.map(b => b.genero).filter(Boolean))];
+
+        genres.forEach(genre => {
+            const opt = document.createElement('option');
+            opt.value = genre;
+            opt.textContent = genre;
+            select.appendChild(opt);
+        });
+    }
+
+    function getProfileBooksPerShelf() {
+        if (window.innerWidth < 600) return 2;
+        if (window.innerWidth < 960) return 4;
+        return 6;
+    }
+
+    function renderProfileBookshelf(targetId = currentUserId) {
+        const isOwner = String(targetId) === String(currentUserId);
+
+        let shelfBooks = allPlatformBooks
+            .filter(book => Boolean(userShelfMap[String(book.id)]))
+            .map(book => ({
+                ...book,
+                shelfStatus: userShelfMap[String(book.id)].status || 'adquirido'
+            }));
+
+        if (activeShelfStatus !== 'todos') {
+            shelfBooks = shelfBooks.filter(b => b.shelfStatus === activeShelfStatus);
+        }
+
+        if (activeShelfGenre !== 'todos') {
+            shelfBooks = shelfBooks.filter(b => b.genero === activeShelfGenre);
+        }
+
+        if (shelfBooks.length === 0) {
+            const hasBooks = Object.keys(userShelfMap).length > 0;
+            profileBookshelfWrapper.innerHTML = `
+                <div class="empty-shelf-state">
+                    <h3>${hasBooks ? 'Nenhum livro neste filtro' : 'Estante vazia'}</h3>
+                    <p>${hasBooks
+                        ? 'Tente selecionar outra tag ou gênero.'
+                        : (isOwner
+                            ? 'Você ainda não selecionou livros para sua estante.'
+                            : 'Este leitor ainda não adicionou livros na estante.')}</p>
+                    ${(!hasBooks && isOwner) ? `<a href="/estante" class="btn-empty-action" style="display:inline-block;text-decoration:none;">Organizar Minha Estante</a>` : ''}
+                </div>
+            `;
+            return;
+        }
+
+        const perShelf = getProfileBooksPerShelf();
+        const shelves = [];
+        for (let i = 0; i < shelfBooks.length; i += perShelf) {
+            shelves.push(shelfBooks.slice(i, i + perShelf));
+        }
+
+        profileBookshelfWrapper.innerHTML = shelves.map(rowBooks => `
+            <div class="shelf-row">
+                <div class="shelf-books-track">
+                    ${rowBooks.map(book => `
+                        <div class="shelf-book-card" onclick="openProfileShelfBook('${encodeURIComponent(JSON.stringify(book))}')">
+                            <div class="shelf-book-cover-box">
+                                <span class="book-status-tag tag-${book.shelfStatus}">
+                                    ${SHELF_STATUS_LABELS[book.shelfStatus]}
+                                </span>
+                                <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                                ${isOwner ? `
+                                    <div class="quick-tag-switcher" onclick="event.stopPropagation()">
+                                        <button type="button" class="quick-tag-btn" onclick="quickChangeProfileBookStatus('${book.id}', 'lido')">Lido</button>
+                                        <button type="button" class="quick-tag-btn" onclick="quickChangeProfileBookStatus('${book.id}', 'adquirido')">Adq.</button>
+                                        <button type="button" class="quick-tag-btn" onclick="quickChangeProfileBookStatus('${book.id}', 'futuro')">Futuro</button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                            <div class="shelf-book-meta">
+                                <div class="shelf-book-title" title="${book.titulo}">${book.titulo}</div>
+                                <div class="shelf-book-author">${book.autor || 'Autor desconhecido'}</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    window.quickChangeProfileBookStatus = async (bookId, newStatus) => {
+        const id = String(bookId);
+        if (!userShelfMap[id]) return;
+
+        userShelfMap[id] = {
+            ...userShelfMap[id],
+            status: newStatus,
+            atualizado_em: Date.now()
+        };
+
+        localStorage.setItem(`poefo_estante_${currentUserId}`, JSON.stringify(userShelfMap));
+        renderProfileBookshelf(currentUserId);
+
+        try {
+            await database.ref(`usuarios/${currentUserId}/minha_estante`).set(userShelfMap);
+        } catch (err) {
+            console.warn('Erro ao salvar status no Firebase:', err);
+        }
+    };
+
+    window.openProfileShelfBook = (encodedBook) => {
+        const bookData = JSON.parse(decodeURIComponent(encodedBook));
+        sessionStorage.setItem('selectedBook', JSON.stringify(bookData));
+        window.location.href = '/livro';
+    };
+
+    // === ALTERNÂNCIA DE ABAS (PUBLICAÇÕES vs ESTANTE) ===
+    async function handleTabSwitch(tabName) {
         navItems.forEach(item => {
             item.classList.remove('ativo');
             if (item.getAttribute('data-tab') === tabName) {
@@ -341,14 +575,22 @@
             }
         });
 
-        let postsToRender = [];
         if (tabName === 'posts') {
-            postsToRender = allUserPosts;
-        } else if (tabName === 'anexos') {
-            postsToRender = allUserPosts.filter(post => post.anexo_url && post.anexo_url.startsWith('http'));
-        }
+            if (btnEditEstanteTab) btnEditEstanteTab.style.display = 'none';
+            profileEstanteContainer.style.display = 'none';
+            gridPostsContainer.style.display = '';
+            renderPosts(allUserPosts);
+        } else if (tabName === 'estante') {
+            if (btnEditEstanteTab) btnEditEstanteTab.style.display = 'inline-flex';
+            gridPostsContainer.style.display = 'none';
+            profileEstanteContainer.style.display = 'block';
 
-        renderPosts(postsToRender);
+            if (!shelfLoaded) {
+                await loadUserShelfForProfile();
+            } else {
+                renderProfileBookshelf();
+            }
+        }
     }
 
     // === FUNÇÕES DE EDIÇÃO E SALVAMENTO ===
@@ -488,6 +730,26 @@
                 e.preventDefault();
                 handleTabSwitch(item.getAttribute('data-tab'));
             });
+        });
+
+        document.querySelectorAll('#profile-shelf-status-filters .status-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.querySelectorAll('#profile-shelf-status-filters .status-chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                activeShelfStatus = chip.dataset.status;
+                renderProfileBookshelf();
+            });
+        });
+
+        document.getElementById('profile-shelf-genre-filter')?.addEventListener('change', (e) => {
+            activeShelfGenre = e.target.value;
+            renderProfileBookshelf();
+        });
+
+        window.addEventListener('resize', () => {
+            if (shelfLoaded && profileEstanteContainer.style.display !== 'none') {
+                renderProfileBookshelf();
+            }
         });
     });
 </script>
