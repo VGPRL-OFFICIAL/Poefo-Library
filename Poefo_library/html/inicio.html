@@ -8,6 +8,298 @@
     <link rel="stylesheet" href="../style/style_home.css">
     <link rel="stylesheet" href="../style/style_theme.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- MENU FLUTUANTE DE NOVIDADES (SEM SCROLL INTERNO) --- */
+        .update-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.58);
+            backdrop-filter: blur(5px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 2500;
+        }
+
+        .update-modal-backdrop.is-open {
+            display: flex;
+        }
+
+        .update-modal-card {
+            width: 100%;
+            max-width: 660px;
+            background: var(--card-bg, #ffffff);
+            color: var(--text-primary, #111111);
+            border: 1px solid var(--border-color, rgba(0, 0, 0, 0.1));
+            border-radius: 22px;
+            padding: 18px 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .update-modal-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .update-brand-mini {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .update-brand-mini img {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            object-fit: contain;
+        }
+
+        .update-brand-mini span {
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: var(--text-secondary, #555555);
+        }
+
+        .update-close-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+            background: transparent;
+            color: var(--text-primary, #111111);
+            font-size: 1.15rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .update-close-btn:hover {
+            background: rgba(0, 0, 0, 0.06);
+        }
+
+        .update-subject-title {
+            margin: 0;
+            font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+            font-weight: 800;
+            line-height: 1.25;
+            color: var(--text-primary, #111111);
+        }
+
+        .update-main-message {
+            margin: 0;
+            font-size: clamp(0.82rem, 1.6vw, 0.9rem);
+            line-height: 1.45;
+            color: var(--text-secondary, #555555);
+        }
+
+        .update-media-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .update-media-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .update-thumb-btn {
+            position: relative;
+            padding: 0;
+            border: 1px solid var(--border-color, rgba(0, 0, 0, 0.1));
+            border-radius: 14px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.04);
+            cursor: zoom-in;
+            aspect-ratio: 16 / 9;
+            max-height: 148px;
+            width: 100%;
+            display: block;
+        }
+
+        .update-thumb-btn img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.22s ease;
+        }
+
+        .update-thumb-btn:hover img {
+            transform: scale(1.03);
+        }
+
+        .update-expand-hint {
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            background: rgba(17, 17, 17, 0.78);
+            color: #ffffff;
+            font-size: 0.66rem;
+            font-weight: 600;
+            padding: 3px 7px;
+            border-radius: 999px;
+            pointer-events: none;
+        }
+
+        .update-media-caption {
+            margin: 0;
+            font-size: clamp(0.74rem, 1.4vw, 0.8rem);
+            line-height: 1.35;
+            color: var(--text-secondary, #555555);
+        }
+
+        .update-modal-footer {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding-top: 4px;
+        }
+
+        .update-btn-dismiss {
+            padding: 8px 13px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color, rgba(0, 0, 0, 0.14));
+            background: transparent;
+            color: var(--text-secondary, #444444);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .update-btn-dismiss:hover {
+            background: rgba(0, 0, 0, 0.05);
+            color: var(--text-primary, #111111);
+        }
+
+        .update-btn-close {
+            padding: 8px 16px;
+            border-radius: 999px;
+            border: none;
+            background: #111111;
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s ease;
+        }
+
+        .update-btn-close:hover {
+            opacity: 0.9;
+        }
+
+        body.dark-theme .update-btn-close,
+        [data-theme="dark"] .update-btn-close {
+            background: #ffffff;
+            color: #111111;
+        }
+
+        /* --- LIGHTBOX PARA EXPANDIR IMAGEM --- */
+        .image-lightbox-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.86);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 3000;
+        }
+
+        .image-lightbox-backdrop.is-open {
+            display: flex;
+        }
+
+        .image-lightbox-box {
+            position: relative;
+            max-width: min(92vw, 960px);
+            max-height: 88vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .image-lightbox-box img {
+            max-width: 100%;
+            max-height: 78vh;
+            object-fit: contain;
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .image-lightbox-caption {
+            margin: 0;
+            color: #f3f4f6;
+            font-size: 0.85rem;
+            text-align: center;
+            max-width: 720px;
+        }
+
+        .image-lightbox-close {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            width: 38px;
+            height: 38px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(17, 17, 17, 0.85);
+            color: #ffffff;
+            font-size: 1.35rem;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        @media (max-width: 600px) {
+            .update-modal-card {
+                padding: 14px 14px;
+                border-radius: 18px;
+                gap: 9px;
+            }
+
+            .update-media-grid {
+                gap: 8px;
+            }
+
+            .update-thumb-btn {
+                max-height: 104px;
+                border-radius: 10px;
+            }
+
+            .update-modal-footer {
+                flex-wrap: wrap;
+                justify-content: space-between;
+            }
+
+            .update-btn-dismiss,
+            .update-btn-close {
+                padding: 7px 12px;
+                font-size: 0.74rem;
+            }
+        }
+    </style>
 </head>
 <body>
     <div class="app-container">
@@ -117,6 +409,54 @@
         </nav>
     </div>
 
+    <!-- Menu Flutuante de Novidades e Atualizações (Sem Scroll) -->
+    <div class="update-modal-backdrop" id="update-announcement-modal" role="dialog" aria-modal="true" aria-labelledby="update-subject-title" aria-hidden="true">
+        <div class="update-modal-card">
+            <div class="update-modal-top">
+                <div class="update-brand-mini">
+                    <img src="../images/Logo_Poefo.png" alt="Poefo Library">
+                    <span>Poefo Library</span>
+                </div>
+                <button type="button" class="update-close-btn" id="update-close-icon" aria-label="Fechar aviso" title="Fechar">&times;</button>
+            </div>
+
+            <h2 class="update-subject-title" id="update-subject-title"></h2>
+            <p class="update-main-message" id="update-main-message"></p>
+
+            <div class="update-media-grid">
+                <div class="update-media-item">
+                    <button type="button" class="update-thumb-btn" id="update-img-btn-1" aria-label="Expandir primeira imagem">
+                        <img id="update-img-1" src="" alt="Novidade 1">
+                        <span class="update-expand-hint">Expandir</span>
+                    </button>
+                    <p class="update-media-caption" id="update-desc-1"></p>
+                </div>
+
+                <div class="update-media-item">
+                    <button type="button" class="update-thumb-btn" id="update-img-btn-2" aria-label="Expandir segunda imagem">
+                        <img id="update-img-2" src="" alt="Novidade 2">
+                        <span class="update-expand-hint">Expandir</span>
+                    </button>
+                    <p class="update-media-caption" id="update-desc-2"></p>
+                </div>
+            </div>
+
+            <div class="update-modal-footer">
+                <button type="button" class="update-btn-dismiss" id="update-never-show-btn">Não mostrar novamente</button>
+                <button type="button" class="update-btn-close" id="update-close-btn">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lightbox de Expansão de Imagem -->
+    <div class="image-lightbox-backdrop" id="image-lightbox-modal" role="dialog" aria-modal="true" aria-label="Imagem expandida" aria-hidden="true">
+        <button type="button" class="image-lightbox-close" id="image-lightbox-close" aria-label="Fechar imagem expandida">&times;</button>
+        <div class="image-lightbox-box">
+            <img id="image-lightbox-img" src="" alt="">
+            <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
+        </div>
+    </div>
+
     <!-- Scripts Firebase e da Aplicação -->
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
@@ -132,5 +472,154 @@
         });
     </script>
     <script src="../scripts/script_home.js"></script>
+
+    <!-- Lógica do Menu Flutuante de Atualizações e Expansão de Imagens -->
+    <script>
+        (function () {
+            const STORAGE_DISMISSED_HASH_KEY = 'poefo_update_dismissed_hash';
+
+            // Altere qualquer campo abaixo para registrar automaticamente uma nova atualização e resetar o "Não mostrar novamente"
+            const NOVIDADES_ATUALIZACAO = {
+                titulo: 'Novidades na Poefo Library: Minha Estante e melhorias visuais',
+                mensagem: 'Agora você pode organizar seus livros em prateleiras, marcar tags de leitura e acompanhar seu perfil com mais clareza.',
+                imagem1: {
+                    src: '../images/estante.png',
+                    alt: 'Prévia da organização de estante',
+                    explicacao: 'Organize sua estante com tags de Já Lido, Adquirido e Futuro.'
+                },
+                imagem2: {
+                    src: '../images/perfil_estante.png',
+                    alt: 'Prévia do perfil e progresso',
+                    explicacao: 'Consulte estantes  diretamente nos perfis da plataforma.'
+                }
+            };
+
+            function computeUpdateHash(data) {
+                const raw = JSON.stringify(data);
+                let hash = 2166136261;
+                for (let i = 0; i < raw.length; i++) {
+                    hash ^= raw.charCodeAt(i);
+                    hash = Math.imul(hash, 16777619);
+                }
+                return 'upd_' + (hash >>> 0).toString(16);
+            }
+
+            const modal = document.getElementById('update-announcement-modal');
+            const titleEl = document.getElementById('update-subject-title');
+            const msgEl = document.getElementById('update-main-message');
+            const img1El = document.getElementById('update-img-1');
+            const desc1El = document.getElementById('update-desc-1');
+            const img2El = document.getElementById('update-img-2');
+            const desc2El = document.getElementById('update-desc-2');
+            const imgBtn1 = document.getElementById('update-img-btn-1');
+            const imgBtn2 = document.getElementById('update-img-btn-2');
+            const closeIconBtn = document.getElementById('update-close-icon');
+            const closeBtn = document.getElementById('update-close-btn');
+            const neverShowBtn = document.getElementById('update-never-show-btn');
+
+            const lightbox = document.getElementById('image-lightbox-modal');
+            const lightboxImg = document.getElementById('image-lightbox-img');
+            const lightboxCaption = document.getElementById('image-lightbox-caption');
+            const lightboxCloseBtn = document.getElementById('image-lightbox-close');
+
+            const currentHash = computeUpdateHash(NOVIDADES_ATUALIZACAO);
+
+            function closeUpdateModal() {
+                modal.classList.remove('is-open');
+                modal.setAttribute('aria-hidden', 'true');
+            }
+
+            function dismissUpdateForever() {
+                try {
+                    localStorage.setItem(STORAGE_DISMISSED_HASH_KEY, currentHash);
+                } catch (e) {
+                    console.warn('Não foi possível salvar no localStorage:', e);
+                }
+                closeUpdateModal();
+            }
+
+            function openLightbox(src, alt, caption) {
+                lightboxImg.src = src;
+                lightboxImg.alt = alt || '';
+                lightboxCaption.textContent = caption || '';
+                lightbox.classList.add('is-open');
+                lightbox.setAttribute('aria-hidden', 'false');
+            }
+
+            function closeLightbox() {
+                lightbox.classList.remove('is-open');
+                lightbox.setAttribute('aria-hidden', 'true');
+            }
+
+            function initUpdatePopup() {
+                let dismissedHash = null;
+                try {
+                    dismissedHash = localStorage.getItem(STORAGE_DISMISSED_HASH_KEY);
+                } catch (e) {
+                    dismissedHash = null;
+                }
+
+                // Se houve alteração no conteúdo/versão, currentHash muda e o popup volta a aparecer
+                if (dismissedHash === currentHash) {
+                    return;
+                }
+
+                titleEl.textContent = NOVIDADES_ATUALIZACAO.titulo;
+                msgEl.textContent = NOVIDADES_ATUALIZACAO.mensagem;
+
+                img1El.src = NOVIDADES_ATUALIZACAO.imagem1.src;
+                img1El.alt = NOVIDADES_ATUALIZACAO.imagem1.alt;
+                desc1El.textContent = NOVIDADES_ATUALIZACAO.imagem1.explicacao;
+
+                img2El.src = NOVIDADES_ATUALIZACAO.imagem2.src;
+                img2El.alt = NOVIDADES_ATUALIZACAO.imagem2.alt;
+                desc2El.textContent = NOVIDADES_ATUALIZACAO.imagem2.explicacao;
+
+                modal.classList.add('is-open');
+                modal.setAttribute('aria-hidden', 'false');
+            }
+
+            closeIconBtn.addEventListener('click', closeUpdateModal);
+            closeBtn.addEventListener('click', closeUpdateModal);
+            neverShowBtn.addEventListener('click', dismissUpdateForever);
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeUpdateModal();
+            });
+
+            imgBtn1.addEventListener('click', () => {
+                openLightbox(
+                    NOVIDADES_ATUALIZACAO.imagem1.src,
+                    NOVIDADES_ATUALIZACAO.imagem1.alt,
+                    NOVIDADES_ATUALIZACAO.imagem1.explicacao
+                );
+            });
+
+            imgBtn2.addEventListener('click', () => {
+                openLightbox(
+                    NOVIDADES_ATUALIZACAO.imagem2.src,
+                    NOVIDADES_ATUALIZACAO.imagem2.alt,
+                    NOVIDADES_ATUALIZACAO.imagem2.explicacao
+                );
+            });
+
+            lightboxCloseBtn.addEventListener('click', closeLightbox);
+            lightbox.addEventListener('click', (e) => {
+                if (e.target === lightbox) closeLightbox();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (lightbox.classList.contains('is-open')) {
+                        closeLightbox();
+                    } else if (modal.classList.contains('is-open')) {
+                        closeUpdateModal();
+                    }
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', initUpdatePopup);
+        })();
+    </script>
 </body>
 </html>
