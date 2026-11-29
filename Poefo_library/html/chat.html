@@ -25,15 +25,86 @@
             cursor: not-allowed;
         }
 
+        #delete-conversation-modal {
+            padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+            box-sizing: border-box;
+        }
+
         .delete-conv-modal-card {
-            max-width: 400px;
+            width: 100%;
+            max-width: 420px;
+            max-height: calc(100dvh - 32px);
+            margin: 16px auto;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .delete-conv-modal-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 0 0 14px 0;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+        }
+
+        .delete-conv-logo {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            flex-shrink: 0;
+            border-radius: 7px;
+            margin-top: 2px;
+        }
+
+        .delete-conv-heading-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .delete-conv-title {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+            line-height: 1.3;
+            color: var(--text-primary, #111827);
+            overflow-wrap: anywhere;
+        }
+
+        .delete-conv-platform {
+            margin: 0;
+            font-size: 0.8rem;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-secondary, #6b7280);
+            overflow-wrap: anywhere;
+        }
+
+        .delete-conv-modal-body {
+            padding: 0 0 18px 0;
         }
 
         .delete-conv-desc {
             margin: 0;
             font-size: 0.9rem;
-            line-height: 1.45;
-            color: var(--text-secondary, #555555);
+            line-height: 1.55;
+            color: var(--text-secondary, #4b5563);
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .delete-conv-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 10px;
+            padding: 0;
+            flex-wrap: wrap;
         }
 
         .btn-danger-confirm {
@@ -51,6 +122,24 @@
 
         .btn-danger-confirm:hover {
             background: #b91c1c;
+        }
+
+        @media (max-width: 480px) {
+            .delete-conv-modal-card {
+                margin: 12px auto;
+                padding: 16px;
+                border-radius: 14px;
+            }
+
+            .delete-conv-modal-footer {
+                flex-direction: column-reverse;
+                align-items: stretch;
+            }
+
+            .delete-conv-modal-footer button {
+                width: 100%;
+                text-align: center;
+            }
         }
     </style>
 </head>
@@ -161,11 +250,18 @@
     <!-- Modal de Confirmação: Apagar Conversa Apenas Para Mim -->
     <div class="modal-overlay" id="delete-conversation-modal" role="dialog" aria-modal="true" aria-labelledby="delete-conv-modal-title">
         <div class="modal-content delete-conv-modal-card">
-            <div class="modal-header" id="delete-conv-modal-title">Apagar conversa</div>
-            <div class="modal-body">
-                <p class="delete-conv-desc">Esta conversa será removida apenas para você. Os outros participantes continuarão vendo a conversa e as mensagens normalmente.</p>
+            <div class="modal-header delete-conv-modal-header">
+                <img src="../images/Logo_Poefo.png" alt="Logo Poefo Library" class="delete-conv-logo">
+                <div class="delete-conv-heading-group">
+                     <p class="delete-conv-platform">Poefo Library</p>
+                    <h4 class="delete-conv-title" id="delete-conv-modal-title">Apagar conversa</h4>
+                  
+                </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-body delete-conv-modal-body">
+                <p class="delete-conv-desc">Ao clicar em "Apagar para mim", esta conversa será removida apenas da sua conta e do seu histórico. Os outros participantes continuarão vendo a conversa e todas as mensagens normalmente.</p>
+            </div>
+            <div class="modal-footer delete-conv-modal-footer">
                 <button class="btn-secondary" type="button" onclick="closeDeleteConversationModal()">Cancelar</button>
                 <button class="btn-danger-confirm" id="confirm-delete-conversation-btn" type="button" onclick="confirmDeleteConversationForMe()">Apagar para mim</button>
             </div>
