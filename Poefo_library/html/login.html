@@ -1,15 +1,15 @@
+<!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
+    <title>Login - Poefo</title>
     <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="../style/login_cadastro.css">
     <link rel="stylesheet" href="../style/style_theme.css">
     <script src="../scripts/theme.js"></script>
-
 
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="../scripts/firebase-config.js"></script>
@@ -17,8 +17,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-functions.js"></script>
     <script src="../scripts/auth-profile.js"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <!-- Link para o Manifest -->
     <link rel="manifest" href="../scripts/manifest.json">
     <!-- Cor da barra de navegação no mobile -->
@@ -27,6 +26,96 @@
     <link rel="apple-touch-icon" href="../images/icon_logo_192.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <style>
+        .login-submit-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            margin-top: 15px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-submit-row .btn-primary {
+            width: 100%;
+            margin-top: 0;
+        }
+
+        .google-login-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 2;
+        }
+
+        .login-container .btn-google,
+        .btn-google {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 46px;
+            height: 46px;
+            min-width: 46px;
+            min-height: 46px;
+            padding: 0;
+            margin: 0;
+            border: 1px solid #d4d1cd;
+            border-radius: 50%;
+            background: #ffffff;
+            color: #000000;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .login-container .btn-google:hover:not(:disabled),
+        .btn-google:hover:not(:disabled) {
+            border-color: #9ca3af;
+            background: #f5f4f2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.12);
+        }
+
+        .login-container .btn-google:active:not(:disabled),
+        .btn-google:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .login-container .btn-google:disabled,
+        .btn-google:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .login-container .btn-google i,
+        .login-container .btn-google .fa-google,
+        .btn-google i,
+        .btn-google .fa-google {
+            color: #000000;
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        @media (min-width: 769px) {
+            .login-submit-row {
+                flex-direction: row;
+                align-items: center;
+                gap: 10px;
+            }
+
+            .login-submit-row .btn-primary {
+                flex: 1 1 auto;
+                width: auto;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -47,12 +136,14 @@
                 <input type="text" placeholder="E-mail ou nome de usuário" id="usuario" required autocomplete="username">
             </div>
 
-            <div class="input-group password-group"> <i class="fa-solid fa-lock"></i>
+            <div class="input-group password-group">
+                <i class="fa-solid fa-lock"></i>
                 <input type="password" placeholder="Senha" id="senha" required autocomplete="current-password">
-                <button type="button" class="toggle-password" id="togglePassword">
+                <button type="button" class="toggle-password" id="togglePassword" aria-label="Mostrar ou ocultar senha">
                     <i class="fa-solid fa-eye"></i>
                 </button>
             </div>
+
             <div class="login-form-actions">
                 <button type="button" id="btn-esqueci-senha" class="forgot-password">Esqueci a senha</button>
             </div>
@@ -62,38 +153,26 @@
                 <span>Li e aceito a <a href="/privacidade?retorno=/login">Política de Privacidade</a>.</span>
             </label>
 
-         <!-- Aprimorando para atualizações
-            
-            <div class="remember-me-group">
-                <input type="checkbox" id="remember-me">
-                <label for="remember-me">Lembrar Login</label>
-            </div> -->
-
             <p id="feedback"
                 style="color: var(--secondary-color); text-align: center; margin-bottom: 15px; font-weight: 600;"></p>
 
-            <button type="submit" id="btn-entrar" class="btn-primary">Entrar</button>
+            <div class="login-submit-row">
+                <button type="submit" id="btn-entrar" class="btn-primary">Entrar</button>
+
+                <div class="google-login-wrap">
+                    <button type="button" id="btn-google" class="btn-google" title="Continuar com Google" aria-label="Continuar com Google">
+                        <i class="fa-brands fa-google" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
         </form>
 
-
-
-        <!--Botão do google desativado por enquanto, pois o login com google ainda não está funcionando corretamente.
-        
-        <button type="button" id="btn-google" class="btn-google">
-            <i class="fa-brands fa-google" aria-hidden="true"></i>
-            <span>Continuar com Google</span>
-        </button>
-
-         -->
-
-
         <p id="auth-feedback" role="status" aria-live="polite" class="auth-feedback"></p>
-        <a href="/cadastro" class="criaracont">Não possui login ?/ Criar Conta</a> <i
-            class="fa-solid fa-square-code watermark-icon"></i>
+        <a href="/cadastro" class="criaracont">Não possui login ?/ Criar Conta</a>
+        <i class="fa-solid fa-square-code watermark-icon"></i>
     </div>
 
     <script>
-
         if (!firebase.apps.length) {
             firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
         }
@@ -114,24 +193,30 @@
             const googleSignupStorageKey = 'poefoGoogleSignup';
             const privacyConsentStorageKey = 'poefoPrivacyConsentPending';
             let authFlowInProgress = false;
+            let isRedirecting = false;
 
             if (sessionStorage.getItem(privacyConsentStorageKey) === PoefoAuthProfile.PRIVACY_POLICY_VERSION) {
                 privacyConsentCheckbox.checked = true;
             }
 
-            // Aqui eu controlo o botão que mostra ou oculta a senha.
+            function goToLoadingScreen() {
+                if (isRedirecting) return;
+                isRedirecting = true;
+                window.location.replace('/carregando');
+            }
+
+            // Controle para mostrar ou ocultar a senha
             const togglePasswordButton = document.getElementById('togglePassword');
             togglePasswordButton.addEventListener('click', () => {
                 const type = senhaInput.getAttribute('type') === 'password' ? 'text' : 'password';
                 senhaInput.setAttribute('type', type);
-                // Altera o ícone do olho
                 togglePasswordButton.querySelector('i').classList.toggle('fa-eye');
                 togglePasswordButton.querySelector('i').classList.toggle('fa-eye-slash');
             });
 
             function loadSavedLogin() {
-                const savedUsername = localStorage.getItem('rememberedUsername');
-                if (savedUsername) {
+                const savedUsername = localStorage.getItem('rememberedUsername') || localStorage.getItem('currentUserName');
+                if (savedUsername && !usuarioInput.value) {
                     usuarioInput.value = savedUsername;
                     if (rememberMeCheckbox) rememberMeCheckbox.checked = true;
                     senhaInput.focus();
@@ -157,20 +242,22 @@
                 if (!PoefoAuthProfile.hasCurrentPrivacyConsent(profile)) {
                     profile = await PoefoAuthProfile.savePrivacyConsent(profile, 'login');
                 }
+
                 sessionStorage.removeItem(privacyConsentStorageKey);
                 PoefoAuthProfile.saveSession(profile, authUser);
-                if (rememberMeCheckbox?.checked) {
-                    localStorage.setItem('rememberedUsername', profile.data.nome_usuario || authUser.email);
-                } else if (rememberMeCheckbox) {
-                    localStorage.removeItem('rememberedUsername');
+                localStorage.setItem('rememberedUsername', profile.data.nome_usuario || authUser.email || '');
+                if (rememberMeCheckbox) {
+                    if (rememberMeCheckbox.checked) {
+                        localStorage.setItem('rememberedUsername', profile.data.nome_usuario || authUser.email);
+                    } else {
+                        localStorage.removeItem('rememberedUsername');
+                    }
                 }
-                feedback.textContent = `Login efetuado como ${profile.data.nome_usuario || authUser.email}! Redirecionando...`;
+
+                feedback.textContent = `Login efetuado como ${profile.data.nome_usuario || authUser.email}! Carregando...`;
                 window.setTimeout(() => {
-                    const permissionsKey = `poefoPermissionsSetup_v1_${authUser.uid}`;
-                    window.location.href = localStorage.getItem(permissionsKey) === 'done'
-                        ? '/carregando'
-                        : '/permissoes?next=%2Fcarregando';
-                }, 800);
+                    goToLoadingScreen();
+                }, 400);
             }
 
             function isInvalidCredentialsError(error) {
@@ -201,6 +288,7 @@
                     await persistenceReady;
                     let profile = null;
                     let email = enteredUsername;
+
                     if (!enteredUsername.includes('@')) {
                         profile = await PoefoAuthProfile.findByLogin(enteredUsername);
                         if (!profile) throw new Error('Usuário não encontrado.');
@@ -238,24 +326,24 @@
                         } catch (migrationError) {
                             if (migrationError.code !== 'auth/email-already-in-use') throw migrationError;
                             await auth.sendPasswordResetEmail(email);
-                            throw new Error('Esta conta já está vinculada ao Poefo . Enviamos um link para redefinir a senha e concluir o acesso.');
+                            throw new Error('Esta conta já está vinculada ao Poefo. Enviamos um link para redefinir a senha e concluir o acesso.');
                         }
                     }
                 } catch (error) {
-                    console.error("Erro no Login:", error);
+                    console.error('Erro no Login:', error);
                     feedback.textContent = `❌ ${error.message || 'Não foi possível entrar. Verifique suas credenciais.'}`;
-                    if (auth.currentUser && feedback.textContent.indexOf('Redirecionando') === -1) {
+                    if (auth.currentUser && !isRedirecting) {
                         try {
                             await auth.signOut();
                         } catch (signOutError) {
                             console.error('Não foi possível encerrar a sessão após falha no login:', signOutError);
                         }
                     }
-                }
-
-                if (feedback.textContent.indexOf('Redirecionando') === -1) {
-                    authFlowInProgress = false;
-                    btnEntrar.disabled = false;
+                } finally {
+                    if (!isRedirecting) {
+                        authFlowInProgress = false;
+                        btnEntrar.disabled = false;
+                    }
                 }
             });
 
@@ -266,57 +354,123 @@
                 try {
                     await persistenceReady;
                     const provider = new firebase.auth.GoogleAuthProvider();
-                    let googleIdToken;
+                    provider.setCustomParameters({ prompt: 'select_account' });
+
+                    let signInResult = null;
+                    let googleIdToken = null;
+
                     try {
-                        const signInResult = await auth.signInWithPopup(provider);
+                        signInResult = await auth.signInWithPopup(provider);
                         const googleCredential = typeof firebase.auth.GoogleAuthProvider.credentialFromResult === 'function'
                             ? firebase.auth.GoogleAuthProvider.credentialFromResult(signInResult)
-                            : signInResult.credential;
-                        googleIdToken = googleCredential?.idToken;
+                            : signInResult?.credential;
+                        googleIdToken = googleCredential?.idToken || null;
                     } catch (popupError) {
-                        googleIdToken = popupError?.credential?.idToken;
-                        if (!googleIdToken) throw popupError;
+                        googleIdToken = popupError?.credential?.idToken || null;
+                        if (!googleIdToken && !auth.currentUser) throw popupError;
                     }
 
-                    if (!googleIdToken) {
-                        throw new Error('O Google não retornou um token de identidade válido.');
+                    const popupUser = signInResult?.user || auth.currentUser;
+                    const resolvedEmail = String(popupUser?.email || '').trim().toLowerCase();
+                    const resolvedFullName = String(
+                        popupUser?.displayName
+                        || (resolvedEmail ? resolvedEmail.split('@')[0] : '')
+                    ).trim();
+
+                    let googleLogin = null;
+                    let callableError = null;
+
+                    if (googleIdToken) {
+                        try {
+                            const loginWithGoogleIdentity = firebase.functions().httpsCallable('loginWithGoogleIdentity');
+                            const response = await loginWithGoogleIdentity({
+                                idToken: googleIdToken,
+                                email: resolvedEmail || undefined,
+                                fullName: resolvedFullName || undefined
+                            });
+                            googleLogin = response?.data || null;
+                        } catch (fnError) {
+                            callableError = fnError;
+                        }
                     }
 
-                    const loginWithGoogleIdentity = firebase.functions().httpsCallable('loginWithGoogleIdentity');
-                    const response = await loginWithGoogleIdentity({ idToken: googleIdToken });
-                    const googleLogin = response.data;
-                    if (!googleLogin?.token || !googleLogin.email || !googleLogin.fullName) {
-                        throw new Error('O servidor não retornou os dados necessários para concluir o login.');
-                        window.location.href = '*/cadastro';
+                    if (!googleLogin?.token || !googleLogin?.email || !googleLogin?.fullName) {
+                        const existingProfileByEmail = resolvedEmail
+                            ? await PoefoAuthProfile.findByEmail(resolvedEmail)
+                            : null;
+                        const existingProfileByUid = popupUser?.uid
+                            ? await PoefoAuthProfile.findByAuthUid(popupUser.uid).catch(() => null)
+                            : null;
+                        const matchedProfile = existingProfileByUid || existingProfileByEmail;
+
+                        if (popupUser && resolvedEmail && matchedProfile) {
+                            requirePrivacyAcceptance(matchedProfile);
+                            authFeedback.textContent = 'Login efetuado. Carregando...';
+                            await completeLogin(popupUser, matchedProfile);
+                            return;
+                        }
+
+                        if (!resolvedEmail || !resolvedFullName) {
+                            throw callableError || new Error('O Google não confirmou um e-mail e nome válidos para esta conta.');
+                        }
+
+                        googleLogin = {
+                            token: googleLogin?.token || null,
+                            email: googleLogin?.email || resolvedEmail,
+                            fullName: googleLogin?.fullName || resolvedFullName,
+                            profileExists: Boolean(matchedProfile)
+                        };
                     }
 
-                    if (googleLogin.profileExists) {
-                        const existingProfile = await PoefoAuthProfile.findByEmail(googleLogin.email);
+                    const normalizedEmail = String(googleLogin.email).trim().toLowerCase();
+                    const normalizedFullName = String(googleLogin.fullName).trim();
+
+                    let existingProfile = await PoefoAuthProfile.findByEmail(normalizedEmail);
+                    const profileExists = Boolean(googleLogin.profileExists || existingProfile);
+
+                    if (profileExists && existingProfile) {
                         requirePrivacyAcceptance(existingProfile);
                     }
 
-                    const authCredential = await auth.signInWithCustomToken(googleLogin.token);
-                    if (!googleLogin.profileExists) {
+                    let activeUser = popupUser;
+                    if (googleLogin.token) {
+                        const authCredential = await auth.signInWithCustomToken(googleLogin.token);
+                        activeUser = authCredential.user;
+                    }
+
+                    if (!profileExists) {
                         sessionStorage.setItem(googleSignupStorageKey, JSON.stringify({
-                            email: googleLogin.email,
-                            fullName: googleLogin.fullName
+                            email: normalizedEmail,
+                            fullName: normalizedFullName
                         }));
+                        if (privacyConsentCheckbox.checked) {
+                            sessionStorage.setItem(privacyConsentStorageKey, PoefoAuthProfile.PRIVACY_POLICY_VERSION);
+                        }
                         authFeedback.textContent = 'E-mail não cadastrado. Continue criando sua conta Poefo...';
-                        window.location.href = '*/cadastro';
+                        isRedirecting = true;
+                        window.location.href = '/cadastro';
                         return;
                     }
 
-                    let profile = await PoefoAuthProfile.findByAuthUid(authCredential.user.uid);
-                    profile = profile || await PoefoAuthProfile.findByEmail(googleLogin.email);
-                    if (!profile) {
+                    let profile = activeUser?.uid
+                        ? await PoefoAuthProfile.findByAuthUid(activeUser.uid).catch(() => null)
+                        : null;
+                    profile = profile || existingProfile || await PoefoAuthProfile.findByEmail(normalizedEmail);
+
+                    if (!profile && activeUser) {
+                        profile = await PoefoAuthProfile.createProfileForAuthUser(activeUser);
+                    }
+
+                    if (!profile || !activeUser) {
                         throw new Error('O perfil Poefo não foi encontrado após a validação. Tente novamente.');
                     }
-                    authFeedback.textContent = 'Login efetuado. Redirecionando...';
-                    await completeLogin(authCredential.user, profile);
+
+                    authFeedback.textContent = 'Login efetuado. Carregando...';
+                    await completeLogin(activeUser, profile);
                 } catch (error) {
                     console.error('Erro no login com Google:', error);
                     authFeedback.textContent = `Não foi possível entrar com Google: ${error.message || 'Tente novamente.'}`;
-                    if (auth.currentUser) {
+                    if (auth.currentUser && !isRedirecting) {
                         try {
                             await auth.signOut();
                         } catch (signOutError) {
@@ -324,8 +478,10 @@
                         }
                     }
                 } finally {
-                    authFlowInProgress = false;
-                    btnGoogle.disabled = false;
+                    if (!isRedirecting) {
+                        authFlowInProgress = false;
+                        btnGoogle.disabled = false;
+                    }
                 }
             });
 
@@ -353,36 +509,29 @@
             });
 
             auth.onAuthStateChanged(async (authUser) => {
-                if (!authUser || authFlowInProgress) return;
+                if (!authUser || authFlowInProgress || isRedirecting) return;
                 try {
                     await persistenceReady;
                     const profile = await PoefoAuthProfile.findByAuthUid(authUser.uid);
-                    if (!profile || !PoefoAuthProfile.hasCurrentPrivacyConsent(profile)) {
+                    if (!profile || profile.data.bloqueado === true || !PoefoAuthProfile.hasCurrentPrivacyConsent(profile)) {
                         await auth.signOut();
-                        feedback.textContent = 'Antes de continuar, aceite a Política de Privacidade.';
                         return;
                     }
                     PoefoAuthProfile.saveSession(profile, authUser);
-                    const permissionsKey = `poefoPermissionsSetup_v1_${authUser.uid}`;
-                    window.location.replace(localStorage.getItem(permissionsKey) === 'done'
-                        ? '/inicio'
-                        : '/permissoes?next=%2Finicio');
+                    goToLoadingScreen();
                 } catch (error) {
                     console.error('Não foi possível verificar a sessão persistente:', error);
-                    authFeedback.textContent = `Não foi possível verificar sua sessão: ${error.message}`;
                 }
             });
         });
 
-
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('../sw.js')
-                    .then((reg) => console.log('Service Worker registrado com sucesso!'))
+                    .then(() => console.log('Service Worker registrado com sucesso!'))
                     .catch((err) => console.log('Erro ao registrar Service Worker:', err));
             });
         }
-
     </script>
 
 </body>

@@ -5,16 +5,22 @@
     <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-   
-    
-    <script>
-            window.location.href = '/login';
-            
-      
-    </script>
-    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="../scripts/firebase-config.js"></script>
+    <script src="../scripts/auth-profile.js"></script>
 </head>
 <body>
+    <script>
+        (function () {
+            const savedUid = localStorage.getItem('currentUserAuthUid') || sessionStorage.getItem('currentUserAuthUid');
+            const savedProfileId = localStorage.getItem('currentUserId') || sessionStorage.getItem('currentUserId');
 
+            if (savedUid && savedProfileId) {
+                window.location.replace('/carregando');
+            } else {
+                window.location.replace('/login');
+            }
+        })();
+    </script>
 </body>
 </html>

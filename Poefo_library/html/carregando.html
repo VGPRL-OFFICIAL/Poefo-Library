@@ -3,29 +3,111 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tela de Carregamento</title>
-     <link rel="icon" href="../images/Logo_Poefo.png"  type="image/png">
+    <title>Carregando - Poefo Library</title>
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Oooh+Baby&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style/style_splash.css">
+    <link rel="stylesheet" href="../style/style_splash.css">
     <link rel="stylesheet" href="../style/style_theme.css">
     <script src="../scripts/theme.js"></script>
-    
-    <script>
-        // Redireciona para a tela principal (main.html) após 5 segundos (5000ms)
-        setTimeout(function() {
-            window.location.href = '/inicio';
-        }, 3000); 
-    </script>
-    
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="../scripts/firebase-config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="../scripts/auth-profile.js"></script>
 </head>
 <body>
     <div class="app-screen">
         <div class="content-center">
-            <img src="..//images/icon_logo.png" alt="Ícone Principal">
+            <img src="../images/icon_logo.png" alt="Ícone Principal">
             <p class="app-text">Poefo Library</p>
+            <p id="loading-status" style="margin-top: 10px; font-size: 0.9rem; opacity: 0.85;">Validando sua sessão...</p>
         </div>
     </div>
+
+    <script>
+        if (!firebase.apps.length) {
+            firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+        }
+
+        const auth = firebase.auth();
+        const persistenceReady = auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        const statusEl = document.getElementById('loading-status');
+        let resolved = false;
+
+        function clearSavedSession() {
+            [
+                'currentUserId',
+                'currentUserName',
+                'currentUserPic',
+                'currentUserAvatar',
+                'currentUserAuthUid'
+            ].forEach((key) => {
+                sessionStorage.removeItem(key);
+                localStorage.removeItem(key);
+            });
+        }
+
+        function redirectTo(url) {
+            if (resolved) return;
+            resolved = true;
+            window.location.replace(url);
+        }
+
+        async function validateAndLoadUser(authUser) {
+            if (!authUser) {
+                clearSavedSession();
+                redirectTo('/login');
+                return;
+            }
+
+            try {
+                if (statusEl) statusEl.textContent = 'Obtendo dados do perfil...';
+                let profile = await PoefoAuthProfile.findByAuthUid(authUser.uid);
+
+                if (!profile && authUser.email) {
+                    profile = await PoefoAuthProfile.findByEmail(authUser.email);
+                    if (profile) {
+                        profile = await PoefoAuthProfile.attachAuthUser(profile, authUser);
+                    }
+                }
+
+                if (!profile || profile.data.bloqueado === true || !PoefoAuthProfile.hasCurrentPrivacyConsent(profile)) {
+                    clearSavedSession();
+                    await auth.signOut();
+                    redirectTo('/login');
+                    return;
+                }
+
+                PoefoAuthProfile.saveSession(profile, authUser);
+                if (statusEl) statusEl.textContent = 'Tudo pronto! Entrando...';
+                redirectTo('/inicio');
+            } catch (error) {
+                console.error('Erro ao validar sessão na tela de carregamento:', error);
+                clearSavedSession();
+                try {
+                    await auth.signOut();
+                } catch (_) {}
+                redirectTo('/login');
+            }
+        }
+
+        persistenceReady.then(() => {
+            const unsubscribe = auth.onAuthStateChanged((authUser) => {
+                unsubscribe();
+                validateAndLoadUser(authUser);
+            });
+
+            window.setTimeout(() => {
+                if (!resolved) {
+                    validateAndLoadUser(auth.currentUser);
+                }
+            }, 6000);
+        }).catch(() => {
+            redirectTo('/login');
+        });
+    </script>
 </body>
 </html>
