@@ -545,7 +545,7 @@ input[type="text"] {
 
 .search-input {
     background-color: var(--color-bg-secondary);
-    border-radius: 12px;
+    border-radius: 999px;
     padding: 10px 19px;
     display: flex;
     align-items: center;
@@ -741,9 +741,7 @@ input[type="text"] {
         display: block;
     }
 
-    .search-input-wrapper {
-        flex-grow: 1;
-    }
+    
 
     .search-input {
         margin-bottom: 0;
@@ -753,7 +751,7 @@ input[type="text"] {
         align-items: center;
         gap: 10px;
         background: #f0f0f0;
-        border-radius: 20px;
+        border-radius: 999px;
     }
 
     .search-input input {

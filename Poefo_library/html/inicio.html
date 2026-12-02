@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-br">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,8 @@
     <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="stylesheet" href="../style/style_home.css">
     <link rel="stylesheet" href="../style/style_theme.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
     <style>
         /* --- MENU FLUTUANTE DE NOVIDADES (SEM SCROLL INTERNO) --- */
         .update-modal-backdrop {
@@ -301,9 +303,10 @@
         }
     </style>
 </head>
+
 <body>
     <div class="app-container">
-        
+
         <aside class="sidebar">
             <div class="logo-section">
                 <img src="../images/Logo_Poefo.png" alt="Logo" class="logo">
@@ -318,30 +321,53 @@
             </nav>
         </aside>
 
-       
+
         <main class="main-content">
-            
-         
-            <header  class="top-bar-custom home-top-bar">
+
+
+            <header class="top-bar-custom home-top-bar">
+                <a href="/inicio" class="mobile-app-brand" aria-label="Ir para o início">
+                    <img src="../images/Logo_Poefo.png" alt="Poefo Library" class="mobile-app-icon">
+                </a>
+
+
                 <div class="search-input-wrapper">
                     <img src="../images/search.png" alt="Buscar" class="search-ic">
                     <input type="text" id="main-search" placeholder="Pesquisar">
                 </div>
                 <h1 class="page-header-title">My Library</h1>
                 <div class="header-actions">
-                    <button class="filter-btn" title="Mostrar ou ocultar filtros" id="filter-btn-trigger" aria-label="Mostrar ou ocultar filtros" aria-expanded="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Ativar tema escuro"
+                        aria-pressed="false" title="Ativar tema escuro">
+                        <svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <path
+                                d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41">
+                            </path>
+                        </svg>
+                        <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+                        </svg>
                     </button>
                     <a href="/jogos" class="filter-btn game-btn" title="Abrir games" aria-label="Abrir games">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 12h4m-2-2v4m8-2h.01M18 10h.01M7.5 19h9a3.5 3.5 0 0 0 3.39-4.37l-1.2-4.8A5 5 0 0 0 13.84 6H10.16a5 5 0 0 0-4.85 3.83l-1.2 4.8A3.5 3.5 0 0 0 7.5 19Z"></path></svg>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path
+                                d="M6 12h4m-2-2v4m8-2h.01M18 10h.01M7.5 19h9a3.5 3.5 0 0 0 3.39-4.37l-1.2-4.8A5 5 0 0 0 13.84 6H10.16a5 5 0 0 0-4.85 3.83l-1.2 4.8A3.5 3.5 0 0 0 7.5 19Z">
+                            </path>
+                        </svg>
                     </a>
                     <a href="/chat" class="filter-btn chat-btn" title="Abrir chat" aria-label="Abrir chat">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-9 8.5 9.6 9.6 0 0 1-4-.8L3 21l1.8-4.4A8.2 8.2 0 0 1 3 11.5a8.38 8.38 0 0 1 9-8.5 8.38 8.38 0 0 1 9 8.5Z"></path></svg>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path
+                                d="M21 11.5a8.38 8.38 0 0 1-9 8.5 9.6 9.6 0 0 1-4-.8L3 21l1.8-4.4A8.2 8.2 0 0 1 3 11.5a8.38 8.38 0 0 1 9-8.5 8.38 8.38 0 0 1 9 8.5Z">
+                            </path>
+                        </svg>
                     </a>
-                    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Ativar tema escuro" aria-pressed="false" title="Ativar tema escuro">
-                        <svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
-                        <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path></svg>
-                    </button>
+
                     <a href="/perfil" class="user-avatar-link">
                         <img src="../images/user_ic.png" alt="Perfil" class="avatar" id="header-user-avatar">
                     </a>
@@ -378,12 +404,15 @@
                 <div class="section-header">
                     <h2 class="section-heading">Explorar Biblioteca DuckDog</h2>
                 </div>
-                <aside class="duckdog-poster" style="--duckdog-poster-image: url('https://dogdock.netlify.app/images/bulldogy.png');" aria-label="Informações sobre a biblioteca DuckDog">
+                <aside class="duckdog-poster"
+                    style="--duckdog-poster-image: url('https://dogdock.netlify.app/images/bulldogy.png');"
+                    aria-label="Informações sobre a biblioteca DuckDog">
                     <div class="duckdog-poster-content">
                         <span class="duckdog-poster-kicker">DuckDog Library</span>
                         <h3>Histórias para descobrir.</h3>
                         <p>Uma coleção independente, organizada para leitura dentro da Poefo Library.</p>
-                        <a class="duckdog-poster-link" href="https://dogdock.netlify.app" target="_blank" rel="noopener noreferrer">Acessar DuckDog <span aria-hidden="true">↗</span></a>
+                        <a class="duckdog-poster-link" href="https://dogdock.netlify.app" target="_blank"
+                            rel="noopener noreferrer">Acessar DuckDog <span aria-hidden="true">↗</span></a>
                         <div class="duckdog-poster-meta">
                             <span>Catálogo DuckDog</span>
                             <span>Direitos reservados aos respectivos autores e titulares.</span>
@@ -410,14 +439,16 @@
     </div>
 
     <!-- Menu Flutuante de Novidades e Atualizações (Sem Scroll) -->
-    <div class="update-modal-backdrop" id="update-announcement-modal" role="dialog" aria-modal="true" aria-labelledby="update-subject-title" aria-hidden="true">
+    <div class="update-modal-backdrop" id="update-announcement-modal" role="dialog" aria-modal="true"
+        aria-labelledby="update-subject-title" aria-hidden="true">
         <div class="update-modal-card">
             <div class="update-modal-top">
                 <div class="update-brand-mini">
                     <img src="../images/Logo_Poefo.png" alt="Poefo Library">
                     <span>Poefo Library</span>
                 </div>
-                <button type="button" class="update-close-btn" id="update-close-icon" aria-label="Fechar aviso" title="Fechar">&times;</button>
+                <button type="button" class="update-close-btn" id="update-close-icon" aria-label="Fechar aviso"
+                    title="Fechar">&times;</button>
             </div>
 
             <h2 class="update-subject-title" id="update-subject-title"></h2>
@@ -425,7 +456,8 @@
 
             <div class="update-media-grid">
                 <div class="update-media-item">
-                    <button type="button" class="update-thumb-btn" id="update-img-btn-1" aria-label="Expandir primeira imagem">
+                    <button type="button" class="update-thumb-btn" id="update-img-btn-1"
+                        aria-label="Expandir primeira imagem">
                         <img id="update-img-1" src="" alt="Novidade 1">
                         <span class="update-expand-hint">Expandir</span>
                     </button>
@@ -433,7 +465,8 @@
                 </div>
 
                 <div class="update-media-item">
-                    <button type="button" class="update-thumb-btn" id="update-img-btn-2" aria-label="Expandir segunda imagem">
+                    <button type="button" class="update-thumb-btn" id="update-img-btn-2"
+                        aria-label="Expandir segunda imagem">
                         <img id="update-img-2" src="" alt="Novidade 2">
                         <span class="update-expand-hint">Expandir</span>
                     </button>
@@ -442,15 +475,18 @@
             </div>
 
             <div class="update-modal-footer">
-                <button type="button" class="update-btn-dismiss" id="update-never-show-btn">Não mostrar novamente</button>
+                <button type="button" class="update-btn-dismiss" id="update-never-show-btn">Não mostrar
+                    novamente</button>
                 <button type="button" class="update-btn-close" id="update-close-btn">Fechar</button>
             </div>
         </div>
     </div>
 
     <!-- Lightbox de Expansão de Imagem -->
-    <div class="image-lightbox-backdrop" id="image-lightbox-modal" role="dialog" aria-modal="true" aria-label="Imagem expandida" aria-hidden="true">
-        <button type="button" class="image-lightbox-close" id="image-lightbox-close" aria-label="Fechar imagem expandida">&times;</button>
+    <div class="image-lightbox-backdrop" id="image-lightbox-modal" role="dialog" aria-modal="true"
+        aria-label="Imagem expandida" aria-hidden="true">
+        <button type="button" class="image-lightbox-close" id="image-lightbox-close"
+            aria-label="Fechar imagem expandida">&times;</button>
         <div class="image-lightbox-box">
             <img id="image-lightbox-img" src="" alt="">
             <p class="image-lightbox-caption" id="image-lightbox-caption"></p>
@@ -466,7 +502,7 @@
     <script src="../scripts/script_progress.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            if(typeof loadUserProgressSummary === 'function'){
+            if (typeof loadUserProgressSummary === 'function') {
                 loadUserProgressSummary().catch(() => loadUserProgressFallback());
             }
         });
@@ -622,4 +658,5 @@
         })();
     </script>
 </body>
+
 </html>
