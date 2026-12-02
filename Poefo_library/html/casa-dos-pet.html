@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Casa dos Pets — Poefo Library</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #fdf8f3;
+      --bg-card: #ffffff;
+      --wood-dark: #78350f;
+      --wood-mid: #b45309;
+      --wood-light: #fef3c7;
+      --brand-orange: #f97316;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --border-soft: #fed7aa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      background-image: radial-gradient(#fed7aa 0.8px, transparent 0.8px);
+      background-size: 20px 20px;
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    /* Cabeçalho Poefo Library */
+    .poefo-header {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--border-soft);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-main);
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #fff7ed;
+      padding: 4px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--brand-orange);
+      display: block;
+    }
+
+    .back-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: #fff7ed;
+      color: #c2410c;
+      border: 1px solid #fdba74;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .back-btn:hover { background: #f97316; color: #fff; }
+
+    /* Layout Principal */
+    .main-container {
+      max-width: 1120px;
+      margin: 28px auto;
+      padding: 0 20px 60px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 860px) {
+      .main-container { grid-template-columns: 1fr; }
+    }
+
+    /* Cenário Temático: Casa de Pet / Biblioteca Aconchegante */
+    .pet-house-stage {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 62%, #d97706 62.5%, #b45309 100%);
+      border: 4px solid #92400e;
+      border-radius: 28px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 40px -15px rgba(120, 53, 15, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 440px;
+    }
+
+    /* Telhado decorativo superior */
+    .house-roof-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 10px 16px;
+      border-radius: 16px;
+      border: 1px solid #fde68a;
+      z-index: 2;
+    }
+
+    /* Janela da casinha */
+    .house-window {
+      position: absolute;
+      top: 86px;
+      left: 28px;
+      width: 96px;
+      height: 96px;
+      background: linear-gradient(180deg, #bae6fd, #e0f2fe);
+      border: 4px solid #92400e;
+      border-radius: 16px;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .house-window::before {
+      content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; background: #92400e; transform: translateX(-50%);
+    }
+    .house-window::after {
+      content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 4px; background: #92400e; transform: translateY(-50%);
+    }
+
+    /* Estante de livros na parede */
+    .house-bookshelf {
+      position: absolute;
+      top: 92px;
+      right: 28px;
+      width: 118px;
+      background: #78350f;
+      border-radius: 8px;
+      padding: 8px 8px 4px;
+      border: 2px solid #451a03;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 64px;
+    }
+    .book-spine {
+      flex: 1;
+      border-radius: 3px 3px 0 0;
+    }
+
+    /* Área central do Pet na Almofada */
+    .pet-center-area {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 48px;
+    }
+
+    .pet-speech {
+      background: #ffffff;
+      border: 2px solid #fdba74;
+      border-radius: 18px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      text-align: center;
+      max-width: 300px;
+    }
+
+    .pet-cushion {
+      width: 190px;
+      height: 44px;
+      background: radial-gradient(ellipse at center, #fb7185 0%, #e11d48 100%);
+      border-radius: 50%;
+      margin-top: -18px;
+      border: 3px solid #be123c;
+      box-shadow: 0 10px 18px rgba(69, 26, 3, 0.35);
+    }
+
+    /* Tigela de petiscos e brinquedo no chão */
+    .house-floor-props {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      z-index: 3;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .care-btn {
+      flex: 1;
+      min-width: 110px;
+      background: #ffffff;
+      border: 2px solid #fde68a;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #78350f;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .care-btn:hover { transform: translateY(-2px); background: #fffbeb; }
+    .care-btn:active { transform: scale(0.96); }
+
+    /* Cards laterais de Administração */
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid #e2e8f0;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.08);
+      margin-bottom: 20px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Grade dos 4 Pets */
+    .species-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .species-card {
+      border: 2px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: all 0.2s ease;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .species-card:hover { border-color: #fdba74; background: #fff7ed; }
+    .species-card.active {
+      border-color: #f97316;
+      background: #fff7ed;
+      box-shadow: 0 6px 16px rgba(249, 115, 22, 0.15);
+    }
+
+    /* Barra de Progresso */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f97316, #eab308);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Galeria de Evoluções */
+    .evolutions-grid {
+      max-width: 1120px;
+      margin: 0 auto 50px;
+      padding: 0 20px;
+    }
+
+    .evo-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .evo-item {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .evo-item.unlocked { border-color: #fed7aa; }
+    .evo-item.equipped { border-color: #f97316; background: #fff7ed; }
+    .evo-item.locked { opacity: 0.55; filter: grayscale(0.7); }
+
+    .evo-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 7px;
+      border-radius: 10px;
+      border: none;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Controles Admin de Leitura */
+    .admin-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .admin-pill {
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .admin-pill:hover { background: #e2e8f0; }
+
+    /* Oculta o widget flutuante nesta página dedicada para não duplicar o pet */
+    #fabula-widget-root { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- TOPO COM LOGO E NOME POEFO LIBRARY -->
+  <header class="poefo-header">
+    <a href="/inicio" class="brand-box">
+      <img src="../images/Logo_Poefo.png" alt="Logo Poefo Library" class="brand-logo" onerror="this.style.display='none'" />
+      <div>
+        <span class="brand-title">Poefo Library</span>
+        <span class="brand-sub">🏡 Casa dos Pets & Companheiros</span>
+      </div>
+    </a>
+    <a href="javascript:history.back()" class="back-btn">← Voltar à Leitura</a>
+  </header>
+
+  <main class="main-container">
+    <!-- LADO ESQUERDO: A CASINHA INTERATIVA DO PET -->
+    <section class="pet-house-stage">
+      <div class="house-roof-banner">
+        <div>
+          <strong id="stage-pet-title" style="font-size:15px; color:#78350f;">Fabula — Filhote Curioso</strong>
+          <div id="stage-pet-perk" style="font-size:11px; color:#b45309;">Forma inicial + Broto da Sabedoria</div>
+        </div>
+        <span id="stage-level-badge" style="background:#f97316; color:#fff; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800;">Nível 1</span>
+      </div>
+
+      <!-- Decoração da Casinha -->
+      <div class="house-window" title="Vista da Biblioteca Poefo">
+        <div style="position:absolute; top:14px; right:16px; width:18px; height:18px; background:#fde047; border-radius:50%;"></div>
+      </div>
+
+      <div class="house-bookshelf" title="Estante de Livros Lidos">
+        <div class="book-spine" style="height:44px; background:#ef4444;"></div>
+        <div class="book-spine" style="height:50px; background:#3b82f6;"></div>
+        <div class="book-spine" style="height:38px; background:#10b981;"></div>
+        <div class="book-spine" style="height:48px; background:#f59e0b;"></div>
+        <div class="book-spine" style="height:42px; background:#8b5cf6;"></div>
+      </div>
+
+      <!-- Pet no centro da almofada -->
+      <div class="pet-center-area">
+        <div id="house-speech" class="pet-speech">Bem-vindo à minha casinha na Poefo Library! 🏡✨</div>
+        <div id="house-pet-svg" style="cursor:pointer;" title="Clique para fazer carinho"></div>
+        <div class="pet-cushion"></div>
+      </div>
+
+      <!-- Ações de Cuidado na Casinha -->
+      <div class="house-floor-props">
+        <button type="button" class="care-btn" onclick="houseAction('pet')">💖 Fazer Carinho</button>
+        <button type="button" class="care-btn" onclick="houseAction('feed')">🍪 Dar Petisco Literário</button>
+        <button type="button" class="care-btn" onclick="houseAction('play')">🧶 Brincar</button>
+        <button type="button" class="care-btn" onclick="toggleWidgetVisibility()">👁️ <span id="widget-vis-label">Widget Ativo</span></button>
+      </div>
+    </section>
+
+    <!-- LADO DIREITO: ADMINISTRAÇÃO DO PET -->
+    <div>
+      <!-- 1. Escolha do Companheiro -->
+      <div class="panel-card">
+        <h2 class="panel-title">🐾 Escolha seu Companheiro de Leitura</h2>
+        <div id="species-selector-grid" class="species-grid"></div>
+      </div>
+
+      <!-- 2. Status & Progresso de Leitura -->
+      <div class="panel-card">
+        <h2 class="panel-title">📖 Evolução por Tempo de Leitura</h2>
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600;">
+          <span>Tempo acumulado: <strong id="total-time-label" style="color:#ea580c;">0 min</strong></span>
+          <span id="next-level-label" style="color:#64748b;">Próximo: 15 min</span>
+        </div>
+        <div class="progress-track">
+          <div id="reading-progress-fill" class="progress-fill" style="width: 0%;"></div>
+        </div>
+        <p id="species-tagline" style="font-size:12px; color:#64748b; margin-top:6px;"></p>
+
+        <!-- Simulador / Administração de Tempo -->
+        <div style="margin-top:16px; padding-top:14px; border-top:1px dashed #e2e8f0;">
+          <span style="font-size:11px; font-weight:700; text-transform:uppercase; color:#94a3b8;">Administração de Progresso</span>
+          <div class="admin-actions">
+            <button type="button" class="admin-pill" onclick="addMinutesAdmin(15)">+15 min</button>
+            <button type="button" class="admin-pill" onclick="addMinutesAdmin(60)">+1 hora</button>
+            <button type="button" class="admin-pill" onclick="addMinutesAdmin(300)">+5 horas</button>
+            <button type="button" class="admin-pill" onclick="unlockAllAdmin()" style="background:#fff7ed; color:#c2410c; border-color:#fdba74;">✨ Desbloquear Tudo</button>
+            <button type="button" class="admin-pill" onclick="resetProgressAdmin()" style="color:#dc2626;">Resetar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- GALERIA DOS 8 NÍVEIS DE EVOLUÇÃO DO PET SELECIONADO -->
+  <section class="evolutions-grid">
+    <h2 class="panel-title" style="font-size:18px;">✨ Estágios de Evolução (<span id="gallery-species-name">Raposa</span>)</h2>
+    <div id="evolutions-cards-container" class="evo-cards"></div>
+  </section>
+
+  <!-- Carrega o script principal para compartilhar definições SVG e estado -->
+  <script src="fabula-mascot.js"></script>
+  <script>
+    function renderHousePage() {
+      const M = window.PoefoMascot;
+      if (!M) return;
+
+      const sp = M.getSpeciesData();
+      const lvlData = M.getLevelData();
+      const totalMins = Math.floor(M.totalSeconds / 60);
+
+      // Atualiza palco principal
+      document.getElementById('stage-pet-title').textContent = `${sp.petName} — ${lvlData.name}`;
+      document.getElementById('stage-pet-perk').textContent = `Desbloqueado: ${lvlData.unlockPerk}`;
+      document.getElementById('stage-level-badge').textContent = `Nível ${M.equippedLevel}`;
+      document.getElementById('house-pet-svg').innerHTML = M.buildPetSVG(M.activeSpecies, M.equippedLevel, 150);
+      document.getElementById('species-tagline').textContent = sp.tagline;
+      document.getElementById('gallery-species-name').textContent = `${sp.name} (${sp.petName})`;
+      document.getElementById('widget-vis-label').textContent = M.minimized ? 'Na Casinha (Minimizado)' : 'Flutuando na Tela';
+
+      // Atualiza tempo e barra
+      const hrs = Math.floor(totalMins / 60);
+      const remMins = totalMins % 60;
+      document.getElementById('total-time-label').textContent = hrs > 0 ? `${hrs}h ${remMins}min` : `${totalMins} min`;
+
+      const nextLvl = sp.levels.find(l => l.level === M.maxUnlockedLevel + 1);
+      if (nextLvl) {
+        const prevReq = M.getLevelData(M.maxUnlockedLevel).requiredMinutes;
+        const pct = Math.min(100, Math.floor(((totalMins - prevReq) / (nextLvl.requiredMinutes - prevReq)) * 100));
+        document.getElementById('reading-progress-fill').style.width = `${pct}%`;
+        document.getElementById('next-level-label').textContent = `Próximo: Nv.${nextLvl.level} (${nextLvl.timeLabel})`;
+      } else {
+        document.getElementById('reading-progress-fill').style.width = '100%';
+        document.getElementById('next-level-label').textContent = 'Nível Máximo Alcançado! 👑';
+      }
+
+      // Renderiza cards dos 4 pets
+      const speciesGrid = document.getElementById('species-selector-grid');
+      speciesGrid.innerHTML = Object.values(M.PET_SPECIES).map(item => {
+        const isSelected = item.id === M.activeSpecies;
+        return `
+          <button type="button" class="species-card ${isSelected ? 'active' : ''}" onclick="selectHouseSpecies('${item.id}')">
+            <span style="font-size:28px;">${item.emoji}</span>
+            <div>
+              <div style="font-size:14px; font-weight:800; color:#0f172a;">${item.petName}</div>
+              <div style="font-size:11px; color:#64748b;">${item.name}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Renderiza os 8 níveis
+      const evoContainer = document.getElementById('evolutions-cards-container');
+      evoContainer.innerHTML = sp.levels.map(lvl => {
+        const unlocked = lvl.level <= M.maxUnlockedLevel;
+        const equipped = lvl.level === M.equippedLevel;
+        return `
+          <div class="evo-item ${unlocked ? 'unlocked' : 'locked'} ${equipped ? 'equipped' : ''}">
+            <span style="font-size:11px; font-weight:800; color:#ea580c; margin-bottom:6px;">NÍVEL ${lvl.level} • ${lvl.timeLabel}</span>
+            <div>${M.buildPetSVG(M.activeSpecies, lvl.level, 96)}</div>
+            <strong style="font-size:14px; margin-top:8px; color:#0f172a;">${lvl.name}</strong>
+            <span style="font-size:11px; color:#64748b; margin-top:4px;">${lvl.unlockPerk}</span>
+            ${unlocked
+              ? `<button type="button" class="evo-btn" onclick="equipHouseLevel(${lvl.level})" style="background:${equipped ? '#f97316' : '#ffedd5'}; color:${equipped ? '#fff' : '#c2410c'};">${equipped ? '✓ Equipado' : 'Equipar Forma'}</button>`
+              : `<button type="button" class="evo-btn" disabled style="background:#f1f5f9; color:#94a3b8; cursor:not-allowed;">🔒 Bloqueado</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectHouseSpecies(id) {
+      window.PoefoMascot.selectSpecies(id);
+      const sp = window.PoefoMascot.getSpeciesData();
+      document.getElementById('house-speech').textContent = `${sp.petName} entrou na sala! ${sp.quotes[0]}`;
+      renderHousePage();
+    }
+
+    function equipHouseLevel(lvl) {
+      window.PoefoMascot.equipLevel(lvl);
+      document.getElementById('house-speech').textContent = `Visual alterado para ${window.PoefoMascot.getLevelData(lvl).name}! ✨`;
+      renderHousePage();
+    }
+
+    function houseAction(type) {
+      const sp = window.PoefoMascot.getSpeciesData();
+      const speech = document.getElementById('house-speech');
+      if (type === 'pet') speech.textContent = `${sp.petName} adorou o carinho! 💖 ${sp.emoji}`;
+      if (type === 'feed') speech.textContent = `Nham! Petisco delicioso! Energia literária recarregada! 🍪✨`;
+      if (type === 'play') speech.textContent = `${sp.petName} está pulando de alegria pela casinha! 🧶🎉`;
+    }
+
+    function toggleWidgetVisibility() {
+      const M = window.PoefoMascot;
+      M.minimized = !M.minimized;
+      M.saveState();
+      renderHousePage();
+    }
+
+    function addMinutesAdmin(mins) {
+      const M = window.PoefoMascot;
+      M.totalSeconds += mins * 60;
+      M.maxUnlockedLevel = M.calcUnlocked(M.totalSeconds);
+      M.equippedLevel = M.maxUnlockedLevel;
+      M.saveState();
+      renderHousePage();
+    }
+
+    function unlockAllAdmin() {
+      const M = window.PoefoMascot;
+      M.totalSeconds = 3000 * 60;
+      M.maxUnlockedLevel = 8;
+      M.equippedLevel = 8;
+      M.saveState();
+      renderHousePage();
+    }
+
+    function resetProgressAdmin() {
+      const M = window.PoefoMascot;
+      M.totalSeconds = 0;
+      M.maxUnlockedLevel = 1;
+      M.equippedLevel = 1;
+      M.saveState();
+      renderHousePage();
+    }
+
+    document.getElementById('house-pet-svg').addEventListener('click', () => houseAction('pet'));
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(renderHousePage, 50);
+    });
+  </script>
+   <script src="../scripts/fabula-mascot.js"></script>
+</body>
+</html>
