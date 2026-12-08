@@ -119,6 +119,54 @@ body.settings-page {
     text-underline-offset: 4px;
 }
 
+.settings-privacy-options {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.settings-privacy-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--theme-border);
+    border-radius: 14px;
+    background: var(--theme-bg);
+    cursor: pointer;
+}
+
+.settings-privacy-option strong,
+.settings-privacy-option small {
+    display: block;
+}
+
+.settings-privacy-option strong {
+    color: var(--theme-text);
+    font-size: 0.9rem;
+}
+
+.settings-privacy-option small {
+    margin-top: 4px;
+    color: var(--theme-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.settings-privacy-option input {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    accent-color: #6a11cb;
+}
+
+.settings-section-content .settings-privacy-status {
+    min-height: 1.4em;
+    margin-top: 8px;
+    font-size: 0.82rem;
+}
+
 .settings-loading {
     max-width: 800px;
     margin: 18vh auto 0;

@@ -7,6 +7,7 @@ let readerSessionSeconds = 0;
 let readerTotalStoredSeconds = 0;
 let readerTimerInterval = null;
 let readerBookId = null;
+let readerBookData = null;
 let readerBookProgress = null;
 let readerCurrentPage = 1;
 let readerViewMode = getInitialReaderViewMode();
@@ -53,6 +54,14 @@ async function initReader() {
         return;
     }
     readerBookId = sessionStorage.getItem('readerBookId');
+    try {
+        const selectedBook = JSON.parse(sessionStorage.getItem('selectedBook') || 'null');
+        if (selectedBook && String(selectedBook.id) === String(readerBookId)) {
+            readerBookData = selectedBook;
+        }
+    } catch (error) {
+        console.warn('Não foi possível carregar os dados do livro atual:', error);
+    }
 
     try {
         pdfDoc = await pdfjsLib.getDocument({
@@ -411,14 +420,14 @@ async function persistReadingTime(seconds) {
         tasks.push(saveUserProgressLocalFallback(0, seconds));
     }
     if (readerBookId && typeof saveUserBookProgress === 'function') {
-        tasks.push(saveUserBookProgress(readerBookId, readerCurrentPage, seconds, pdfDoc?.numPages));
+        tasks.push(saveUserBookProgress(readerBookId, readerCurrentPage, seconds, pdfDoc?.numPages, readerBookData));
     }
     await Promise.all(tasks);
 }
 
 async function saveCurrentBookProgress() {
     if (!readerBookId || typeof saveUserBookProgress !== 'function') return;
-    await saveUserBookProgress(readerBookId, readerCurrentPage, 0, pdfDoc?.numPages);
+    await saveUserBookProgress(readerBookId, readerCurrentPage, 0, pdfDoc?.numPages, readerBookData);
 }
 
 function setupDrawing(canvas, onDraw = () => {}) {

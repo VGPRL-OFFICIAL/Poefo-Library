@@ -3,9 +3,13 @@
 const LIVROS_API_URL = 'https://firebasestorage.googleapis.com/v0/b/captu-libraly.firebasestorage.app/o/livros_json%2Flivros.json?alt=media&token=3eaf739c-b9fc-45b7-ab15-800d9058655a';
 
 let allBooksPoefo = [];
+let openLibraryHomeRequestId = 0;
+let isHomeSearchActive = false;
 
 // Elementos DOM
-let heroContainer, genreSectionsContainer, gridPoefo, gridDuckDog, genreFilters, searchInput, userAvatarElement, continueReadingContainer;
+let heroContainer, genreSectionsContainer, gridPoefo, gridDuckDog, genreFilters, searchInput, userAvatarElement;
+let continueReadingContainer, unfinishedReadingSection, unfinishedBooksGrid, allUnfinishedToggleButton;
+let allUnfinishedBooks = [];
 
 function initDOMElements() {
     heroContainer = document.getElementById('hero-highlight');
@@ -16,6 +20,9 @@ function initDOMElements() {
     searchInput = document.getElementById('main-search');
     userAvatarElement = document.getElementById('header-user-avatar');
     continueReadingContainer = document.getElementById('continue-reading-card');
+    unfinishedReadingSection = document.getElementById('unfinished-reading-section');
+    unfinishedBooksGrid = document.getElementById('unfinished-books-grid');
+    allUnfinishedToggleButton = document.getElementById('show-all-unfinished-books');
 }
 
 // --- CONFIGURAÇÃO DOS CARDS DE REDIRECIONAMENTO POR CATEGORIA ---
@@ -86,8 +93,10 @@ async function loadUserProfile() {
 // --- CARREGAR APLICAÇÃO ---
 async function loadApp() {
     initDOMElements();
+    setupUnfinishedBooksToggle();
     loadUserProfile();
     setupFilterToggle();
+    loadOpenLibraryHomeSection();
 
     try {
         const res = await fetch(LIVROS_API_URL);
@@ -111,6 +120,30 @@ async function loadApp() {
     } catch (err) {
         console.error("Erro ao carregar app:", err);
         if(gridPoefo) gridPoefo.innerHTML = "<p>Erro ao carregar livros da biblioteca.</p>";
+    }
+}
+
+async function loadOpenLibraryHomeSection(query = '', isSearch = false) {
+    const grid = document.getElementById('open-library-home-grid');
+    const status = document.getElementById('open-library-home-status');
+    if (!grid || !status || !window.PoefoOpenLibrary) return;
+
+    const requestId = ++openLibraryHomeRequestId;
+    status.textContent = isSearch ? 'Buscando também na Open Library...' : 'Carregando até 200 livros...';
+    grid.replaceChildren();
+
+    try {
+        const result = await window.PoefoOpenLibrary.searchBooks(query, 1);
+        if (requestId !== openLibraryHomeRequestId) return;
+        window.PoefoOpenLibrary.renderBookGrid(result.books, grid);
+        status.textContent = isSearch
+            ? `${result.books.length} resultados Open Library para "${query}".`
+            : `${result.books.length} livros do catálogo Open Library.`;
+    } catch (error) {
+        if (requestId !== openLibraryHomeRequestId) return;
+        console.error('Erro ao carregar livros da Open Library:', error);
+        grid.replaceChildren();
+        status.textContent = 'Não foi possível carregar o catálogo Open Library agora.';
     }
 }
 
@@ -159,45 +192,138 @@ function renderHero(book) {
 
 // --- RENDERIZAR CONTINUAR LENDO (ESTILO DA IMAGEM DE REFERÊNCIA) ---
 async function renderMostRecentReading(books) {
-    if (!books?.length) return;
+    if (!continueReadingContainer || typeof loadAllUserBookProgress !== 'function') return;
 
-    const progressEntries = await Promise.all(books.map(async book => ({
-        book,
-        progress: typeof loadUserBookProgress === 'function'
-            ? await loadUserBookProgress(String(book.id))
-            : null
-    })));
-    const recent = progressEntries
-        .filter(entry => entry.progress && (Number(entry.progress.segundos) > 0 || Number(entry.progress.pagina) > 1))
-        .sort((a, b) => Number(b.progress.atualizado_em || 0) - Number(a.progress.atualizado_em || 0))[0];
+    const progressByBook = await loadAllUserBookProgress();
+    let shelf = {};
+    if (window.PoefoShelf) {
+        try {
+            shelf = await window.PoefoShelf.load();
+        } catch (error) {
+            console.warn('Não foi possível carregar os dados da estante para continuar a leitura:', error);
+        }
+    }
 
-    renderContinueReading(recent?.book || books[0], recent?.progress || null);
+    const catalogById = new Map((books || []).map(book => [String(book.id), book]));
+    allUnfinishedBooks = Object.entries(progressByBook)
+        .map(([bookId, progress]) => {
+            const shelfEntry = shelf[bookId] || {};
+            const book = progress.book_data || shelfEntry.bookData || catalogById.get(String(bookId));
+            if (!book) return null;
+
+            const currentPage = Math.max(1, Number(progress.pagina) || 1);
+            const totalPages = Math.max(0, Number(progress.paginas_totais) || 0);
+            const hasProgress = Number(progress.segundos) > 0 || currentPage > 1;
+            const isCompleted = totalPages > 0 && currentPage >= totalPages;
+            const shelfStatus = String(shelfEntry.status || '').toLocaleLowerCase('pt-BR');
+            const markedAsRead = ['lido', 'concluido', 'concluído'].includes(shelfStatus);
+            if (!hasProgress || isCompleted || markedAsRead) return null;
+
+            return {
+                book: { ...book, id: book.id || bookId },
+                progress
+            };
+        })
+        .filter(Boolean)
+        .sort((a, b) => Number(b.progress.atualizado_em || 0) - Number(a.progress.atualizado_em || 0));
+
+    continueReadingContainer.replaceChildren();
+    unfinishedBooksGrid?.replaceChildren();
+
+    if (!allUnfinishedBooks.length) {
+        document.getElementById('continue-reading-section').hidden = true;
+        if (unfinishedReadingSection) unfinishedReadingSection.hidden = true;
+        return;
+    }
+
+    document.getElementById('continue-reading-section').hidden = false;
+    allUnfinishedBooks.slice(0, 3).forEach(entry => {
+        continueReadingContainer.append(createContinueReadingCard(entry));
+    });
+
+    if (allUnfinishedToggleButton) {
+        allUnfinishedToggleButton.hidden = allUnfinishedBooks.length <= 3;
+        allUnfinishedToggleButton.textContent = `Ver todos (${allUnfinishedBooks.length})`;
+        allUnfinishedToggleButton.setAttribute('aria-expanded', 'false');
+    }
 }
 
-function renderContinueReading(book, progress = null) {
-    if(!continueReadingContainer || !book) return;
+function createContinueReadingCard({ book, progress }) {
+    const card = document.createElement('article');
+    card.className = 'cr-book-card';
+
+    const cover = document.createElement('img');
+    cover.className = 'cr-cover';
+    if (book.link_capa) cover.src = book.link_capa;
+    cover.alt = `Capa de ${book.titulo || 'livro'}`;
+    cover.loading = 'lazy';
+
+    const info = document.createElement('div');
+    info.className = 'cr-info';
+
+    const title = document.createElement('h3');
+    title.className = 'cr-title';
+    title.textContent = book.titulo || 'Livro sem título';
+
+    const author = document.createElement('p');
+    author.className = 'cr-author';
+    author.textContent = book.autor || 'Autor desconhecido';
 
     const currentPage = Math.max(1, Number(progress?.pagina) || 1);
     const totalPages = Math.max(0, Number(progress?.paginas_totais) || 0);
     const savedProgress = totalPages ? Math.min(100, Math.round((currentPage / totalPages) * 100)) : 0;
     const progressLabel = totalPages
-        ? `${savedProgress}% concluído`
+        ? `${savedProgress}% lido`
         : `Página ${currentPage}`;
 
-    continueReadingContainer.innerHTML = `
-        <div class="cr-cover" style="background-image: url('${book.link_capa}')"></div>
-        <div class="cr-info">
-            <h3 class="cr-title">${book.titulo}</h3>
-            <p class="cr-author">${book.autor}</p>
-            <div class="cr-progress-bar-bg">
-                <div class="cr-progress-fill" style="width: ${savedProgress}%"></div>
-            </div>
-            <div class="cr-progress-text">
-                <span>${progressLabel}</span>
-            </div>
-        </div>
-        <button class="btn-resume" onclick="openBook('${encodeURIComponent(JSON.stringify(book))}')">Continue</button>
-    `;
+    const progressBar = document.createElement('div');
+    progressBar.className = 'cr-progress-bar-bg';
+    progressBar.setAttribute('role', 'progressbar');
+    progressBar.setAttribute('aria-valuemin', '0');
+    progressBar.setAttribute('aria-valuemax', '100');
+    progressBar.setAttribute('aria-valuenow', String(savedProgress));
+
+    const progressFill = document.createElement('div');
+    progressFill.className = 'cr-progress-fill';
+    progressFill.style.width = `${savedProgress}%`;
+    progressBar.append(progressFill);
+
+    const progressText = document.createElement('div');
+    progressText.className = 'cr-progress-text';
+    progressText.textContent = progressLabel;
+
+    info.append(title, author, progressBar, progressText);
+
+    const resumeButton = document.createElement('button');
+    resumeButton.className = 'btn-resume';
+    resumeButton.type = 'button';
+    resumeButton.textContent = 'Continuar leitura';
+    resumeButton.addEventListener('click', () => {
+        openBook(encodeURIComponent(JSON.stringify(book)));
+    });
+
+    card.append(cover, info, resumeButton);
+    return card;
+}
+
+function setupUnfinishedBooksToggle() {
+    if (!allUnfinishedToggleButton || !unfinishedReadingSection || !unfinishedBooksGrid) return;
+
+    allUnfinishedToggleButton.addEventListener('click', () => {
+        const shouldShow = unfinishedReadingSection.hidden;
+        unfinishedReadingSection.hidden = !shouldShow;
+        allUnfinishedToggleButton.setAttribute('aria-expanded', String(shouldShow));
+        allUnfinishedToggleButton.textContent = shouldShow
+            ? 'Ocultar lista'
+            : `Ver todos (${allUnfinishedBooks.length})`;
+
+        if (shouldShow) {
+            unfinishedBooksGrid.replaceChildren(
+                ...allUnfinishedBooks.map(createContinueReadingCard)
+            );
+            unfinishedReadingSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
 }
 
 // --- RENDERIZA Livros e categorias DE REDIRECIONAMENTO ---
@@ -222,11 +348,11 @@ function renderGenreSections(genres) {
         };
 
         return `
-            <div class="genre-section">
+            <div class="genre-section" data-genre-index="${index}">
                 <h2 class="section-heading">${genre}</h2>
                 <div class="scroll-list">
-                    ${filtered.map(b => `
-                        <div class="book-item" onclick="openBook('${encodeURIComponent(JSON.stringify(b))}')">
+                    ${filtered.map((b, bookIndex) => `
+                        <div class="book-item native-book-card native-genre-book" data-book-index="${bookIndex}">
                             <div class="book-cover" style="background-image: url('${b.link_capa}')"></div>
                             <div class="book-title">${b.titulo}</div>
                             <div class="book-author-sub">${b.autor}</div>
@@ -246,6 +372,26 @@ function renderGenreSections(genres) {
             </div>
         `;
     }).join('');
+
+    genreSectionsContainer.querySelectorAll('.genre-section').forEach(section => {
+        const genre = genres[Number(section.dataset.genreIndex)];
+        const books = allBooksPoefo.filter(book => book.genero === genre);
+        section.querySelectorAll('.native-genre-book').forEach(card => {
+            const book = books[Number(card.dataset.bookIndex)];
+            if (!book) return;
+            card.addEventListener('click', () => openBook(encodeURIComponent(JSON.stringify(book))));
+            addBookOptionsMenu(card, book, () => openBook(encodeURIComponent(JSON.stringify(book))));
+        });
+    });
+}
+
+function addBookOptionsMenu(card, book, openAction) {
+    const createMenu = window.PoefoOpenLibrary?.createBookOptionsMenu;
+    if (typeof createMenu !== 'function') {
+        console.error('O menu de opções dos livros não foi carregado.');
+        return;
+    }
+    card.append(createMenu(book, openAction));
 }
 
 // --- RENDERIZAR GRID COMPLETO ---
@@ -256,9 +402,8 @@ function renderGrid(list, container, options = {}) {
         return;
     }
 
-    const openAction = options.externalLink ? 'openDuckDogBook' : 'openBook';
-    container.innerHTML = list.map(b => `
-        <div class="book-item" onclick="${openAction}('${encodeURIComponent(JSON.stringify(b))}')">
+    container.innerHTML = list.map((b, index) => `
+        <div class="book-item ${options.externalLink ? '' : 'native-book-card'}" data-book-index="${index}">
             <div class="book-cover" style="background-image: url('${b.link_capa}')"></div>
             <div class="book-info">
                 <div class="book-title">${b.titulo}</div>
@@ -266,6 +411,23 @@ function renderGrid(list, container, options = {}) {
             </div>
         </div>
     `).join('');
+
+    container.querySelectorAll('.book-item').forEach(card => {
+        const book = list[Number(card.dataset.bookIndex)];
+        if (!book) return;
+        const openAction = () => {
+            const encodedBook = encodeURIComponent(JSON.stringify(book));
+            if (options.externalLink) {
+                openDuckDogBook(encodedBook);
+            } else {
+                openBook(encodedBook);
+            }
+        };
+        card.addEventListener('click', openAction);
+        if (!options.externalLink) {
+            addBookOptionsMenu(card, book, () => openBook(encodeURIComponent(JSON.stringify(book))));
+        }
+    });
 }
 
 // --- DUCKDOG API ---
@@ -289,19 +451,71 @@ function renderFilters(genres) {
 
 function setupSearch() {
     if(!searchInput) return;
-    searchInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            const term = e.target.value;
-            if (term.length > 2) {
-                loadDuckDogBooks(term);
-                const filtered = allBooksPoefo.filter(b => b.titulo.toLowerCase().includes(term.toLowerCase()));
-                renderGrid(filtered, gridPoefo);
-                
-                if(heroContainer) heroContainer.style.display = 'none';
-                if(genreSectionsContainer) genreSectionsContainer.style.display = 'none';
-            }
+    searchInput.addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+
+        const term = searchInput.value.trim();
+        if (!term) {
+            resetHomeSearch();
+            return;
         }
+
+        isHomeSearchActive = true;
+        setHomeSearchLayout(true);
+
+        const normalizedTerm = term.toLocaleLowerCase('pt-BR');
+        const filteredBooks = allBooksPoefo.filter(book => {
+            const searchableText = `${book.titulo || ''} ${book.autor || ''}`.toLocaleLowerCase('pt-BR');
+            return searchableText.includes(normalizedTerm);
+        });
+
+        renderGrid(filteredBooks, gridPoefo);
+        const poefoStatus = document.getElementById('poefo-home-search-status');
+        if (poefoStatus) {
+            poefoStatus.hidden = false;
+            poefoStatus.textContent = `${filteredBooks.length} resultados na Poefo para "${term}".`;
+        }
+        loadOpenLibraryHomeSection(term, true);
     });
+
+    searchInput.addEventListener('input', () => {
+        if (!searchInput.value.trim() && isHomeSearchActive) resetHomeSearch();
+    });
+}
+
+function setHomeSearchLayout(isActive) {
+    const continueReadingSection = document.getElementById('continue-reading-section');
+    const poefoSection = gridPoefo?.closest('.content-section');
+    const openLibrarySection = document.querySelector('.home-open-library-section');
+    const duckDogSection = gridDuckDog?.closest('.content-section');
+    const poefoHeading = document.getElementById('poefo-books-section-heading');
+    const openLibraryHeading = document.getElementById('open-library-home-heading');
+    const poefoStatus = document.getElementById('poefo-home-search-status');
+
+    if (unfinishedReadingSection) unfinishedReadingSection.style.display = isActive ? 'none' : '';
+    if (heroContainer) heroContainer.style.display = isActive ? 'none' : '';
+    if (genreSectionsContainer) genreSectionsContainer.style.display = isActive ? 'none' : '';
+    if (genreFilters) genreFilters.style.display = isActive ? 'none' : '';
+    if (continueReadingSection) continueReadingSection.style.display = isActive ? 'none' : '';
+    if (duckDogSection) duckDogSection.style.display = isActive ? 'none' : '';
+    if (poefoSection) poefoSection.style.marginTop = isActive ? '16px' : '50px';
+    if (openLibrarySection) openLibrarySection.style.marginTop = isActive ? '18px' : '50px';
+    if (poefoHeading) poefoHeading.textContent = isActive ? 'Resultados Poefo' : 'Coleção completa';
+    if (openLibraryHeading) openLibraryHeading.textContent = isActive ? 'Resultados Open Library' : 'Livros para descobrir';
+    if (poefoStatus) poefoStatus.hidden = !isActive;
+    document.body.classList.toggle('home-search-active', isActive);
+}
+
+function resetHomeSearch() {
+    if (!isHomeSearchActive) return;
+    isHomeSearchActive = false;
+    setHomeSearchLayout(false);
+    renderGrid(allBooksPoefo, gridPoefo);
+    const poefoStatus = document.getElementById('poefo-home-search-status');
+    if (poefoStatus) poefoStatus.textContent = '';
+    loadOpenLibraryHomeSection();
+    loadDuckDogBooks('fiction');
 }
 
 function setupFilterToggle() {

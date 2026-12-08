@@ -485,6 +485,51 @@ html.dark-theme .perfil-progress-note {
     box-shadow: none;
 }
 
+.profile-booknook-tab {
+    width: 100%;
+    min-height: 520px;
+    overflow: hidden;
+    border: 1px solid #eeebf3;
+    border-radius: 20px;
+    background: #f4f2ee;
+}
+
+.profile-booknook-status {
+    display: grid;
+    min-height: 520px;
+    place-items: center;
+    padding: 24px;
+    color: #777382;
+    font-size: 0.95rem;
+    text-align: center;
+}
+
+.profile-booknook-status[hidden] {
+    display: none;
+}
+
+.profile-booknook-frame {
+    display: block;
+    width: 100%;
+    height: min(78vh, 860px);
+    min-height: 520px;
+    border: 0;
+    background: #f4f2ee;
+}
+
+.profile-booknook-frame[hidden] {
+    display: none;
+}
+
+html.dark-theme .profile-booknook-tab {
+    border-color: var(--theme-border);
+    background: var(--theme-surface);
+}
+
+html.dark-theme .profile-booknook-status {
+    color: var(--theme-muted);
+}
+
 /* MODAL DE ALERT CUSTOMIZADO */
 .custom-modal {
     display: none;
@@ -498,6 +543,14 @@ html.dark-theme .perfil-progress-note {
     backdrop-filter: blur(4px);
     justify-content: center;
     align-items: center;
+}
+
+@media (max-width: 600px) {
+    .profile-booknook-tab,
+    .profile-booknook-status,
+    .profile-booknook-frame {
+        min-height: 460px;
+    }
 }
 
 .custom-modal.active {

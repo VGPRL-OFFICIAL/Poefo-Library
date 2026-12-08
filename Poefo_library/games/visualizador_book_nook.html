@@ -69,6 +69,10 @@
             overscroll-behavior: none;
         }
 
+        #viewer-state-message {
+            background: #f4f2ee;
+        }
+
         #viewer-canvas-container canvas {
             display: block;
             width: 100%;
@@ -82,11 +86,24 @@
             backdrop-filter: blur(12px);
             border: 1px solid #DFDCD2;
         }
+
+        .profile-booknook-embed #owner-avatar {
+            display: none !important;
+        }
+
+        .profile-booknook-embed #btn-share-booknook {
+            display: none !important;
+        }
     </style>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="../scripts/firebase-config.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script>
+        if (new URLSearchParams(window.location.search).get('embed') === '1') {
+            document.documentElement.classList.add('profile-booknook-embed');
+        }
+
         if (!firebase.apps.length) firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
         const db = firebase.database();
 
@@ -94,13 +111,9 @@
             try {
                 const snap = await db.ref(path).once('value');
                 return snap.exists() ? snap.val() : null;
-            } catch (err) {
-                if (err && (err.code === 'PERMISSION_DENIED' || (err.message && err.message.toLowerCase().includes('permission')))) {
-                    console.warn('Permissão negada ao ler', path);
-                    return null;
-                }
-                console.error('Erro ao ler RTDB:', path, err);
-                return null;
+            } catch (error) {
+                console.error('Erro ao ler RTDB:', path, error);
+                throw error;
             }
         }
     </script>
@@ -123,9 +136,6 @@
                         <i data-lucide="eye" class="w-3 h-3"></i> Vitrine Pública
                     </span>
                 </div>
-                <p id="owner-subtitle" class="text-[11px] text-ink-500 truncate">
-                    Criado por Leitor da Biblioteca
-                </p>
             </div>
         </div>
 
@@ -160,22 +170,28 @@
             </button>
 
             <!-- Curtir Book Nook -->
-            <button type="button" onclick="toggleLikeNook()" id="btn-like" class="px-3 py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
+            <button type="button" onclick="toggleLikeNook()" id="btn-like" aria-label="Curtir Book Nook" aria-pressed="false" title="Carregando curtidas" disabled class="px-3 py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                 <i data-lucide="heart" id="like-icon" class="w-3.5 h-3.5 text-ink-900"></i>
-                <span id="like-count">24</span>
+                <span id="like-count">0</span>
             </button>
 
-            <!-- Compartilhar Link (funciona em localhost com dados embutidos) -->
-            <button type="button" onclick="copyShareLink()" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" title="Copiar link de visualização">
+            <!-- O link de compartilhamento não aparece quando o visualizador está no perfil. -->
+            <button type="button" id="btn-share-booknook" onclick="copyShareLink()" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer" title="Copiar link de visualização">
                 <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">Compartilhar</span>
             </button>
+
         </div>
     </header>
 
     <!-- ÁREA PRINCIPAL DE VISUALIZAÇÃO 3D (TELA CHEIA / EMBED PERFIL) -->
     <main class="flex-1 relative overflow-hidden" id="viewer-wrapper">
         <div id="viewer-canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+        <div id="viewer-state-message" class="hidden absolute inset-0 z-40 flex-col items-center justify-center gap-3 p-8 text-center">
+            <i data-lucide="eye-off" class="w-10 h-10 text-ink-500"></i>
+            <h2 id="viewer-state-title" class="text-xl font-bold text-ink-900"></h2>
+            <p id="viewer-state-description" class="max-w-md text-sm leading-relaxed text-ink-600"></p>
+        </div>
 
         <!-- Card Flutuante de Detalhes do Book Nook (Inspecionar Peças) -->
         <div class="absolute top-3 left-3 z-20 max-w-[280px] sm:max-w-xs">
@@ -229,6 +245,13 @@
         // 1. ESTADO DE VISUALIZAÇÃO (SOMENTE LEITURA)
         // =========================================================================
         const STORAGE_KEY = 'biblioteca_booknook_3d_save';
+        const requestedOwnerUid = new URLSearchParams(window.location.search).get('uid');
+        let sharedBookNookRef = null;
+        let sharedBookNookLikesRef = null;
+        let currentViewerAuthUid = null;
+        let currentBookNookLikes = {};
+        let nookLikesAllowed = false;
+        let likeActionPending = false;
 
         const viewerState = {
             ownerName: 'Leitor da Biblioteca',
@@ -244,7 +267,7 @@
             lightingMode: 'day',
             autoRotate: false,
             liked: false,
-            likes: 24,
+            likes: 0,
             placedObjects: [],
             rawPayload: null
         };
@@ -1091,7 +1114,6 @@
             const owner = data.ownerName || 'Leitor da Biblioteca';
             const title = data.nookTitle || 'Meu Santuário Literário';
             document.getElementById('nook-title').textContent = title;
-            document.getElementById('owner-subtitle').textContent = `Criado por ${owner}`;
             const initials = owner.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'BN';
             document.getElementById('owner-avatar').textContent = initials;
 
@@ -1156,44 +1178,176 @@
                 `${viewerState.placedObjects.length} ${viewerState.placedObjects.length === 1 ? 'peça' : 'peças'}`;
         }
 
-        function loadInitialData() {
-            // 1. Prioridade: Parâmetro ?data= na URL (permite abrir link compartilhado no localhost)
+        function showViewerStateMessage(title, description) {
+            document.getElementById('viewer-state-title').textContent = title;
+            document.getElementById('viewer-state-description').textContent = description;
+            document.getElementById('viewer-state-message').classList.remove('hidden');
+            document.getElementById('viewer-state-message').classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function updateBookNookLikeButton() {
+            const button = document.getElementById('btn-like');
+            const icon = document.getElementById('like-icon');
+            if (!button || !icon) return;
+
+            viewerState.liked = Boolean(currentViewerAuthUid && currentBookNookLikes[currentViewerAuthUid] === true);
+            viewerState.likes = Object.values(currentBookNookLikes).filter(value => value === true).length;
+            document.getElementById('like-count').textContent = String(viewerState.likes);
+            button.disabled = likeActionPending || !requestedOwnerUid || !nookLikesAllowed;
+            button.setAttribute('aria-pressed', String(viewerState.liked));
+            button.title = !currentViewerAuthUid
+                ? 'Entre na sua conta para curtir'
+                : viewerState.liked ? 'Remover curtida' : 'Curtir Book Nook';
+            icon.style.fill = viewerState.liked ? '#dc2626' : 'none';
+            icon.style.color = viewerState.liked ? '#dc2626' : '#141414';
+        }
+
+        function setupBookNookLikes(ownerUid) {
+            sharedBookNookLikesRef = db.ref(`usuarios/${ownerUid}/bookNookLikes`);
+            nookLikesAllowed = true;
+            updateBookNookLikeButton();
+            sharedBookNookLikesRef.on('value', snapshot => {
+                const likes = snapshot.val();
+                currentBookNookLikes = likes && typeof likes === 'object' ? likes : {};
+                updateBookNookLikeButton();
+            }, error => {
+                console.error('Não foi possível carregar as curtidas do Book Nook:', error);
+                nookLikesAllowed = false;
+                updateBookNookLikeButton();
+                showToast('Não foi possível carregar as curtidas agora.');
+            });
+
+            firebase.auth().onAuthStateChanged(user => {
+                currentViewerAuthUid = user ? user.uid : null;
+                updateBookNookLikeButton();
+            });
+        }
+
+        async function loadProfileBookNook(ownerUid) {
+            const viewerUid = sessionStorage.getItem('currentUserId')
+                || localStorage.getItem('currentUserId');
+            const isOwner = String(viewerUid || '') === String(ownerUid);
+
+            try {
+                const privacySettings = await safeReadRef(`usuarios/${ownerUid}/configuracoesPrivacidade`);
+                if (!isOwner && privacySettings && privacySettings.bookNookPublico === false) {
+                    showViewerStateMessage(
+                        'Book Nook privado',
+                        'Este leitor optou por não exibir seu Book Nook no perfil.'
+                    );
+                    return;
+                }
+
+                const profileName = await safeReadRef(`usuarios/${ownerUid}/nome_completo`);
+                setupBookNookLikes(ownerUid);
+                const privacyRef = db.ref(`usuarios/${ownerUid}/configuracoesPrivacidade`);
+                sharedBookNookRef = db.ref(`usuarios/${ownerUid}/bookNook`);
+                privacyRef.on('value', snapshot => {
+                    if (!isOwner && snapshot.val()?.bookNookPublico === false) {
+                        nookLikesAllowed = false;
+                        updateBookNookLikeButton();
+                        if (sharedBookNookRef) sharedBookNookRef.off('value');
+                        if (sharedBookNookLikesRef) sharedBookNookLikesRef.off('value');
+                        showViewerStateMessage(
+                            'Book Nook privado',
+                            'Este leitor optou por não exibir seu Book Nook no perfil.'
+                        );
+                    }
+                }, error => {
+                    console.error('Não foi possível acompanhar a preferência de privacidade do Book Nook:', error);
+                    nookLikesAllowed = false;
+                    updateBookNookLikeButton();
+                    if (sharedBookNookRef) sharedBookNookRef.off('value');
+                    if (sharedBookNookLikesRef) sharedBookNookLikesRef.off('value');
+                    showViewerStateMessage(
+                        'Book Nook indisponível',
+                        'Não foi possível verificar as preferências de privacidade deste Book Nook.'
+                    );
+                });
+                sharedBookNookRef.on('value', snapshot => {
+                    if (!snapshot.exists()) {
+                        showViewerStateMessage(
+                            'Book Nook ainda não salvo',
+                            'Este leitor ainda não salvou um Book Nook para exibir no perfil.'
+                        );
+                        return;
+                    }
+
+                    const nookData = snapshot.val();
+                    document.getElementById('viewer-state-message').classList.add('hidden');
+                    document.getElementById('viewer-state-message').classList.remove('flex');
+                    applyBookNookData({
+                        ...nookData,
+                        ownerName: nookData.ownerName || profileName || 'Leitor da Biblioteca'
+                    });
+                }, error => {
+                    console.error('Não foi possível carregar o Book Nook do perfil:', error);
+                    showViewerStateMessage(
+                        'Book Nook indisponível',
+                        'Não foi possível carregar este Book Nook agora. Tente novamente mais tarde.'
+                    );
+                });
+            } catch (error) {
+                console.error('Não foi possível verificar o acesso ao Book Nook:', error);
+                showViewerStateMessage(
+                    'Book Nook indisponível',
+                    'Não foi possível verificar as preferências de privacidade deste Book Nook.'
+                );
+            }
+        }
+
+        async function loadInitialData() {
             const params = new URLSearchParams(window.location.search);
+            if (params.get('embed') === '1') {
+                document.querySelector('a[href="index.html"]')?.remove();
+            }
+
+            if (requestedOwnerUid) {
+                await loadProfileBookNook(requestedOwnerUid);
+                return;
+            }
+
+            // Parâmetro ?data= permite abrir um link compartilhado no visualizador.
             const encoded = params.get('data');
             if (encoded) {
                 try {
                     const jsonStr = decodeURIComponent(escape(atob(encoded)));
                     applyBookNookData(JSON.parse(jsonStr));
                     return;
-                } catch (e) { /* fallback para localStorage */ }
+                } catch (error) {
+                    console.error('Não foi possível ler o Book Nook compartilhado no link:', error);
+                }
             }
 
-            // 2. Segunda opção: localStorage compartilhado no mesmo localhost / domínio
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     applyBookNookData(JSON.parse(raw));
                     return;
                 }
-            } catch (e) { /* fallback */ }
+            } catch (error) {
+                console.error('Não foi possível ler o Book Nook salvo neste dispositivo:', error);
+            }
 
-            // 3. Fallback: Diorama de demonstração caso abra direto sem save prévio
             applyBookNookData(getFallbackDemoData());
         }
 
         // Escuta alterações em tempo real quando o usuário salva na outra aba (index.html)
         window.addEventListener('storage', (e) => {
-            if (e.key === STORAGE_KEY && e.newValue) {
+            if (!requestedOwnerUid && e.key === STORAGE_KEY && e.newValue) {
                 try {
                     applyBookNookData(JSON.parse(e.newValue));
                     showToast('Book Nook atualizado em tempo real!');
-                } catch (err) {}
+                } catch (error) {
+                    console.error('Não foi possível aplicar a atualização local do Book Nook:', error);
+                }
             }
         });
 
         // Escuta mensagens via iframe (postMessage) caso você incorpore esta página dentro do perfil
         window.addEventListener('message', (event) => {
-            if (event.data && event.data.type === 'LOAD_BOOKNOOK' && event.data.payload) {
+            if (!requestedOwnerUid && event.data && event.data.type === 'LOAD_BOOKNOOK' && event.data.payload) {
                 applyBookNookData(event.data.payload);
             }
         });
@@ -1303,18 +1457,40 @@
         }
 
         function toggleLikeNook() {
-            viewerState.liked = !viewerState.liked;
-            viewerState.likes += viewerState.liked ? 1 : -1;
-            document.getElementById('like-count').textContent = viewerState.likes;
-            const icon = document.getElementById('like-icon');
-            icon.style.fill = viewerState.liked ? '#dc2626' : 'none';
-            icon.style.color = viewerState.liked ? '#dc2626' : '#141414';
-            if (viewerState.liked) showToast('Você curtiu este Book Nook!');
+            if (!requestedOwnerUid || !sharedBookNookLikesRef || !nookLikesAllowed) {
+                showToast('As curtidas estão disponíveis ao visualizar um Book Nook de perfil.');
+                return;
+            }
+            if (!currentViewerAuthUid) {
+                showToast('Entre na sua conta para curtir este Book Nook.');
+                return;
+            }
+            if (likeActionPending) return;
+
+            likeActionPending = true;
+            updateBookNookLikeButton();
+            return sharedBookNookLikesRef.child(currentViewerAuthUid).transaction(current =>
+                current === true ? null : true
+            ).then(result => {
+                if (!result.committed) {
+                    showToast('Não foi possível registrar sua curtida. Tente novamente.');
+                    return;
+                }
+                showToast(result.snapshot.val() === true ? 'Você curtiu este Book Nook!' : 'Curtida removida.');
+            }).catch(error => {
+                console.error('Não foi possível salvar a curtida do Book Nook:', error);
+                showToast('Não foi possível salvar sua curtida. Tente novamente.');
+            }).finally(() => {
+                likeActionPending = false;
+                updateBookNookLikeButton();
+            });
         }
 
         function copyShareLink() {
             let url = window.location.origin + window.location.pathname;
-            if (viewerState.rawPayload) {
+            if (requestedOwnerUid) {
+                url += `?uid=${encodeURIComponent(requestedOwnerUid)}`;
+            } else if (viewerState.rawPayload) {
                 try {
                     const compact = btoa(unescape(encodeURIComponent(JSON.stringify(viewerState.rawPayload))));
                     url += `?data=${compact}`;
@@ -1345,6 +1521,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             initViewer3D();
+            updateBookNookLikeButton();
             loadInitialData();
         });
     </script>

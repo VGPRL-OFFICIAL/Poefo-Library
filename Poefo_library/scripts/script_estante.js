@@ -11,6 +11,29 @@ let activeStatusFilter = 'todos';
 let activeGenreFilter = 'todos';
 let searchTerm = '';
 
+function escapeShelfHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[character]));
+}
+
+function encodeShelfBook(book) {
+    return encodeURIComponent(JSON.stringify(book)).replace(/'/g, '%27');
+}
+
+function mergeShelfBookData(catalog, shelfMap) {
+    const knownIds = new Set(catalog.map(book => String(book.id)));
+    const savedBooks = Object.values(shelfMap)
+        .map(entry => entry && entry.bookData)
+        .filter(book => book && book.id && book.origem === 'openlibrary')
+        .filter(book => !knownIds.has(String(book.id)));
+    return catalog.concat(savedBooks);
+}
+
 const STATUS_LABELS = {
     lido: 'Já Lido',
     adquirido: 'Adquirido',
@@ -65,6 +88,11 @@ async function loadUserAvatar() {
 
 // --- SINCRONIZAÇÃO COM BANCO DE DADOS ---
 async function loadUserShelfFromDB() {
+    if (window.PoefoShelf) {
+        userShelfMap = await window.PoefoShelf.load();
+        return;
+    }
+
     const userId = getUserId();
     const localKey = `poefo_estante_${userId || 'guest'}`;
 
@@ -88,6 +116,14 @@ async function loadUserShelfFromDB() {
 
 async function persistUserShelfToDB(updatedMap) {
     userShelfMap = { ...updatedMap };
+    if (window.PoefoShelf) {
+        const result = await window.PoefoShelf.save(userShelfMap);
+        showToast(result.error
+            ? 'Salvo localmente (erro de conexão com servidor).'
+            : 'Estante salva com sucesso!');
+        return;
+    }
+
     const userId = getUserId();
     const localKey = `poefo_estante_${userId || 'guest'}`;
 
@@ -115,8 +151,9 @@ async function initShelfApp() {
         if (!response.ok) throw new Error('Erro ao carregar catálogo');
         allPlatformBooks = await response.json();
 
-        populateGenreDropdown();
         await loadUserShelfFromDB();
+        allPlatformBooks = mergeShelfBookData(allPlatformBooks, userShelfMap);
+        populateGenreDropdown();
         renderBookshelf();
     } catch (error) {
         console.error(error);
@@ -200,12 +237,13 @@ function renderBookshelf() {
         <div class="shelf-row">
             <div class="shelf-books-track">
                 ${rowBooks.map(book => `
-                    <div class="shelf-book-card" onclick="openBookReader('${encodeURIComponent(JSON.stringify(book))}')">
+                    <div class="shelf-book-card" onclick="openBookReader('${encodeShelfBook(book)}')">
                         <div class="shelf-book-cover-box">
                             <span class="book-status-tag tag-${book.shelfStatus}">
                                 ${STATUS_LABELS[book.shelfStatus]}
                             </span>
-                            <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                            ${book.origem === 'openlibrary' ? '<span class="book-source-tag">Open Library</span>' : ''}
+                            <img src="${escapeShelfHtml(book.link_capa)}" alt="${escapeShelfHtml(book.titulo)}" loading="lazy">
                             <div class="quick-tag-switcher" onclick="event.stopPropagation()">
                                 <button class="quick-tag-btn" title="Marcar como Lido" onclick="quickChangeStatus('${book.id}', 'lido')">Lido</button>
                                 <button class="quick-tag-btn" title="Marcar como Adquirido" onclick="quickChangeStatus('${book.id}', 'adquirido')">Adq.</button>
@@ -213,8 +251,8 @@ function renderBookshelf() {
                             </div>
                         </div>
                         <div class="shelf-book-meta">
-                            <div class="shelf-book-title" title="${book.titulo}">${book.titulo}</div>
-                            <div class="shelf-book-author">${book.autor || 'Autor desconhecido'}</div>
+                            <div class="shelf-book-title" title="${escapeShelfHtml(book.titulo)}">${escapeShelfHtml(book.titulo)}</div>
+                            <div class="shelf-book-author">${escapeShelfHtml(book.autor || 'Autor desconhecido')}</div>
                         </div>
                     </div>
                 `).join('')}
@@ -304,9 +342,10 @@ function renderCatalogShelfPicker(filterQuery = '') {
                         <div class="picker-book-slot ${isSelected ? 'is-selected' : ''}" id="picker-slot-${id}">
                             <div class="picker-cover-frame" onclick="toggleBookInDraft('${id}')" title="${isSelected ? 'Remover da minha estante' : 'Colocar na minha estante'}">
                                 <span class="picker-check-badge">${isSelected ? '✓ Na estante' : '+ Pegar'}</span>
-                                <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                                <img src="${escapeShelfHtml(book.link_capa)}" alt="${escapeShelfHtml(book.titulo)}" loading="lazy">
                             </div>
-                            <div class="picker-book-title" title="${book.titulo}">${book.titulo}</div>
+                            <div class="picker-book-title" title="${escapeShelfHtml(book.titulo)}">${escapeShelfHtml(book.titulo)}</div>
+                            ${book.origem === 'openlibrary' ? '<div class="picker-book-source">Open Library</div>' : ''}
                             <select class="picker-status-select" onchange="changeDraftBookStatus('${id}', this.value)">
                                 <option value="adquirido" ${currentStatus === 'adquirido' ? 'selected' : ''}>Adquirido</option>
                                 <option value="lido" ${currentStatus === 'lido' ? 'selected' : ''}>Já Lido</option>
@@ -322,15 +361,18 @@ function renderCatalogShelfPicker(filterQuery = '') {
 }
 
 window.toggleBookInDraft = (bookId) => {
-    const selectEl = document.querySelector(`#picker-slot-${bookId} .picker-status-select`);
+    const slot = document.getElementById(`picker-slot-${bookId}`);
+    const selectEl = slot?.querySelector('.picker-status-select');
     const chosenStatus = selectEl ? selectEl.value : 'adquirido';
 
     if (draftShelfMap[bookId]) {
         delete draftShelfMap[bookId];
     } else {
+        const bookData = allPlatformBooks.find(book => String(book.id) === String(bookId));
         draftShelfMap[bookId] = {
             status: chosenStatus,
-            atualizado_em: Date.now()
+            atualizado_em: Date.now(),
+            ...(bookData ? { bookData } : {})
         };
     }
 
@@ -340,9 +382,11 @@ window.toggleBookInDraft = (bookId) => {
 
 window.changeDraftBookStatus = (bookId, newStatus) => {
     if (!draftShelfMap[bookId]) {
+        const bookData = allPlatformBooks.find(book => String(book.id) === String(bookId));
         draftShelfMap[bookId] = {
             status: newStatus,
-            atualizado_em: Date.now()
+            atualizado_em: Date.now(),
+            ...(bookData ? { bookData } : {})
         };
         const query = document.getElementById('catalog-search-input').value;
         renderCatalogShelfPicker(query);
@@ -556,12 +600,13 @@ function renderProfileBookshelf() {
         <div class="shelf-row">
             <div class="shelf-books-track">
                 ${rowBooks.map(book => `
-                    <div class="shelf-book-card" onclick="openProfileBook('${encodeURIComponent(JSON.stringify(book))}')">
+                    <div class="shelf-book-card" onclick="openProfileBook('${encodeShelfBook(book)}')">
                         <div class="shelf-book-cover-box">
                             <span class="book-status-tag tag-${book.shelfStatus}">
                                 ${PROFILE_STATUS_LABELS[book.shelfStatus]}
                             </span>
-                            <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                            ${book.origem === 'openlibrary' ? '<span class="book-source-tag">Open Library</span>' : ''}
+                            <img src="${escapeShelfHtml(book.link_capa)}" alt="${escapeShelfHtml(book.titulo)}" loading="lazy">
                             ${isOwner ? `
                                 <div class="quick-tag-switcher" onclick="event.stopPropagation()">
                                     <button type="button" class="quick-tag-btn" onclick="updateOwnerShelfTag('${book.id}', 'lido')">Lido</button>
@@ -571,8 +616,8 @@ function renderProfileBookshelf() {
                             ` : ''}
                         </div>
                         <div class="shelf-book-meta">
-                            <div class="shelf-book-title" title="${book.titulo}">${book.titulo}</div>
-                            <div class="shelf-book-author">${book.autor || 'Autor desconhecido'}</div>
+                            <div class="shelf-book-title" title="${escapeShelfHtml(book.titulo)}">${escapeShelfHtml(book.titulo)}</div>
+                            <div class="shelf-book-author">${escapeShelfHtml(book.autor || 'Autor desconhecido')}</div>
                         </div>
                     </div>
                 `).join('')}
@@ -650,6 +695,7 @@ async function initProfileShelf(customTargetUserId = null) {
         profileAllBooks = await res.json();
 
         await loadProfileShelfConfig(viewedUserId);
+        profileAllBooks = mergeShelfBookData(profileAllBooks, profileShelfMap);
 
         const selectedBooks = profileAllBooks.filter(b => Boolean(profileShelfMap[String(b.id)]));
         populateProfileGenres(selectedBooks);

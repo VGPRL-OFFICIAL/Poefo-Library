@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f4f2ee">
+    <title>Termos de Uso - Poefo Library</title>
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
+    <link rel="stylesheet" href="../style/style_theme.css">
+    <link rel="stylesheet" href="../style/style_privacy.css">
+    <script src="../scripts/theme.js"></script>
+</head>
+<body class="privacy-page">
+    <main class="privacy-card">
+        <div class="privacy-brand">
+            <img src="../images/icon_logo.png" alt="">
+            <span>Poefo Library</span>
+        </div>
+        <span class="privacy-eyebrow">Uso responsável da plataforma</span>
+        <h1>Termos de Uso</h1>
+        <p>Versão 1.1</p>
+        <p class="privacy-intro">
+            Estes termos explicam as condições de uso dos recursos da Poefo Library.
+            Ao entrar ou criar uma conta, você confirma que leu e aceitou estes termos e a
+            <a id="terms-privacy-link" href="/privacidade">Política de Privacidade</a>.
+        </p>
+
+        <section>
+            <h2>Conta e utilização</h2>
+            <p>
+                Mantenha os dados da sua conta atualizados e proteja suas credenciais. Utilize a
+                plataforma de forma respeitosa, sem tentar acessar contas, dados ou recursos de outras
+                pessoas sem autorização.
+            </p>
+        </section>
+        <section>
+            <h2>Conteúdos e visibilidade</h2>
+            <p>
+                Você é responsável pelos conteúdos que publica ou envia e deve ter autorização para
+                compartilhá-los. Publicações e informações exibidas em perfis podem ser vistas por
+                outros usuários. Nas configurações, você pode tornar sua estante privada e controlar
+                a exibição do Book Nook no perfil. O padrão é manter ambos visíveis.
+            </p>
+        </section>
+        <section>
+            <h2>Estante e Book Nook</h2>
+            <p>
+                A opção de estante privada impede que a estante seja apresentada a outras pessoas nas
+                páginas de perfil da aplicação. O Book Nook mostrado a visitantes corresponde à última
+                versão salva pelo titular. Desativar sua exibição interrompe a apresentação desse
+                conteúdo no perfil. Alterações de privacidade podem não remover cópias ou capturas
+                realizadas anteriormente por terceiros; essas opções controlam a apresentação nas
+                páginas da aplicação e não substituem as regras de acesso dos serviços que armazenam os dados.
+            </p>
+        </section>
+        <section>
+            <h2>Catálogos externos</h2>
+            <p>
+                Alguns livros e metadados são fornecidos por serviços externos, como a Open Library.
+                A disponibilidade, precisão e condições de acesso desses dados são determinadas por
+                seus respectivos fornecedores.
+            </p>
+        </section>
+        <section>
+            <h2>Atualizações</h2>
+            <p>
+                Estes termos e os recursos da plataforma podem ser atualizados. Mudanças que exijam
+                novo consentimento serão apresentadas antes da continuidade do acesso à conta.
+                Consulte também a <a href="/privacidade">Política de Privacidade</a>.
+            </p>
+        </section>
+
+        <div class="privacy-actions">
+            <a class="privacy-button privacy-button-secondary" id="terms-read-privacy" href="/privacidade">Ler Política de Privacidade</a>
+            <a class="privacy-button" id="terms-back-link" href="/login">Voltar</a>
+        </div>
+    </main>
+    <script>
+        const allowedReturnPaths = ['/login', '/cadastro', '/configuracoes'];
+        const requestedReturnPath = new URLSearchParams(window.location.search).get('retorno');
+        const returnPath = allowedReturnPaths.includes(requestedReturnPath) ? requestedReturnPath : '/login';
+        document.getElementById('terms-back-link').href = returnPath;
+        const privacyLink = `/privacidade?modo=leitura&retorno=${encodeURIComponent(returnPath)}`;
+        document.getElementById('terms-privacy-link').href = privacyLink;
+        document.getElementById('terms-read-privacy').href = privacyLink;
+    </script>
+</body>
+</html>

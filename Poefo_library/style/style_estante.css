@@ -185,6 +185,19 @@ body.dark-theme .status-chip.active,
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
+.book-source-tag {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    z-index: 3;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(17, 17, 17, 0.82);
+    color: #ffffff;
+    font-size: 0.62rem;
+    font-weight: 700;
+}
+
 .tag-lido {
     background: rgba(16, 185, 129, 0.92);
     color: #ffffff;
@@ -449,6 +462,13 @@ body.dark-theme .btn-empty-action {
     background: rgba(17, 17, 17, 0.82);
     color: #ffffff;
     z-index: 3;
+}
+
+.picker-book-source {
+    margin-top: 2px;
+    color: var(--secondary-text-color);
+    font-size: 0.65rem;
+    text-align: center;
 }
 
 .picker-book-slot.is-selected .picker-check-badge {

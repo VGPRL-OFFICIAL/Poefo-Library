@@ -8,6 +8,7 @@
     <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <link rel="stylesheet" href="../style/style_home.css">
     <link rel="stylesheet" href="../style/style_theme.css">
+    <link rel="stylesheet" href="../style/style_open_library.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <style>
@@ -380,11 +381,20 @@
             <!-- Livro Destaque Principal -->
             <section class="floating-hero" id="hero-highlight"></section>
 
-            <!-- Seção  Continuar Lendo -->
+            <!-- Seção Continuar Lendo -->
             <section class="content-section" id="continue-reading-section">
-                <h2 class="section-heading">Continue Lendo</h2>
-                <div class="continue-reading-card" id="continue-reading-card">
-                    <!-- Gerado Dinamicamente via JavaScript -->
+                <div class="continue-reading-heading">
+                    <h2 class="section-heading">Continue lendo</h2>
+                    <button class="show-all-unfinished-books" id="show-all-unfinished-books" type="button" aria-expanded="false" hidden>Ver todos</button>
+                </div>
+                <div class="reading-books-scroll continue-reading-scroll">
+                    <div class="continue-reading-card" id="continue-reading-card"></div>
+                </div>
+            </section>
+            <section class="content-section unfinished-reading-section" id="unfinished-reading-section" hidden>
+                <h2 class="section-heading">Todos os livros não concluídos</h2>
+                <div class="reading-books-scroll">
+                    <div class="unfinished-books-grid" id="unfinished-books-grid"></div>
                 </div>
             </section>
 
@@ -394,9 +404,38 @@
             <!-- Biblioteca Completa com Todos os Livros Poefo -->
             <section class="content-section" style="margin-top: 50px;">
                 <div class="section-header">
-                    <h2 class="section-heading">Coleção completa</h2>
+                    <h2 class="section-heading" id="poefo-books-section-heading">Coleção completa</h2>
                 </div>
+                <p id="poefo-home-search-status" class="home-search-status" role="status" aria-live="polite" hidden></p>
                 <div class="grid-list-container" id="all-books-grid"></div>
+            </section>
+
+
+            <section class="content-section open-library-section home-open-library-section" style="margin-top: 50px;">
+                <div>
+                        <h2 class="section-heading" id="open-library-home-heading">Livros para descobrir</h2>
+                    </div>
+
+                <aside class="openlibrary-poster"
+                    style="--openlibrary-poster-image: url('../images/open-library-banner.png');"
+                    aria-label="Apresentação do catálogo Open Library">
+                    <div class="openlibrary-poster-content">
+                        <span class="openlibrary-poster-kicker">CATÁLOGO INTERNACIONAL</span>
+                        <h3>Descubra um mundo de livros.</h3>
+                        <p>Explore títulos de diferentes países e encontre sua próxima leitura no acervo da Open Library.</p>
+                        <a class="openlibrary-poster-link" href="/open-library">
+                            Explorar catálogo <span aria-hidden="true">↗</span>
+                        </a>
+                        <div class="openlibrary-poster-meta">
+                            <span id="open-library-home-status" class="open-library-status" role="status" aria-live="polite">
+                    Open Library></span>
+                            <span>Um catálogo aberto para leitores de todo o mundo.</span>
+                        </div>
+                    </div>
+                    <div class="openlibrary-poster-mark" aria-hidden="true">OL</div>
+                </aside>
+
+                <div id="open-library-home-grid" class="grid-list-container open-library-grid home-open-library-grid"></div>
             </section>
 
             <!-- Livros disponíveis na DuckDog -->
@@ -499,6 +538,8 @@
     <script src="../scripts/firebase-config.js"></script>
     <script src="../scripts/theme.js"></script>
     <script src="../scripts/duckdog-api.js"></script>
+    <script src="../scripts/book-shelf-api.js"></script>
+    <script src="../scripts/openlibrary-api.js"></script>
     <script src="../scripts/script_progress.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {

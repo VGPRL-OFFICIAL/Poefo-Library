@@ -29,6 +29,25 @@ let recordingStream = null;
 let recordingConvId = null;
 let selectedParticipantIds = new Set();
 let pendingBookChatInvite = null;
+
+function isDirectChatBookPdf(value) {
+    try {
+        const url = new URL(String(value));
+        return (url.protocol === 'https:' || url.protocol === 'http:')
+            && /\.pdf$/i.test(decodeURIComponent(url.pathname));
+    } catch {
+        return false;
+    }
+
+    function getChatOpenLibraryUrl(value) {
+        try {
+            const url = new URL(value);
+            return url.protocol === 'https:' && url.hostname === 'openlibrary.org' ? url.href : '';
+        } catch {
+            return '';
+        }
+    }
+}
 let pendingGameChallenge = null;
 let pendingFeedPostShare = null;
 let notificationAudioContext = null;
@@ -619,14 +638,28 @@ async function sendFeedPostToConversation(convId, participants, title) {
     if (!pendingFeedPostShare) return false;
     await openConversation(convId, participants, title);
     const share = pendingFeedPostShare;
-    const text = `📨 ${share.authorName || 'Um leitor'} compartilhou uma publicação:\n${share.text || 'Confira esta publicação.'}`;
+    const isBookNookImage = share.shareType === 'bookNookImage';
+    const text = isBookNookImage
+        ? (share.text || '🏡 Confira meu Book Nook!')
+        : `📨 ${share.authorName || 'Um leitor'} compartilhou uma publicação:\n${share.text || 'Confira esta publicação.'}`;
     const imageUrl = share.attachment?.type === 'image' ? share.attachment.url : null;
     const book = share.attachment?.type === 'book' ? share.attachment.book : null;
-    const sent = await sendMessage(text, imageUrl, imageUrl ? 'image/jpeg' : null, book);
-    if (!sent) return false;
+    if (isBookNookImage && imageUrl?.startsWith('data:image/')) {
+        const [metadata, encodedData] = imageUrl.split(',');
+        const mimeType = metadata.match(/data:(.*?);/)?.[1] || 'image/jpeg';
+        const binary = atob(encodedData);
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+        const imageFile = new File([bytes], share.fileName || `poefo-book-nook-${Date.now()}.jpg`, { type: mimeType });
+        await uploadChatMedia(imageFile, convId, text);
+    } else {
+        const sent = await sendMessage(text, imageUrl, imageUrl ? 'image/jpeg' : null, book);
+        if (!sent) return false;
+    }
 
     pendingFeedPostShare = null;
     sessionStorage.removeItem('pendingFeedPostShare');
+    sessionStorage.removeItem('pendingBookNookImageShare');
     document.body.classList.remove('feed-post-share-mode');
     const prompt = document.getElementById('feed-post-share-prompt');
     if (prompt) prompt.style.display = 'none';
@@ -854,7 +887,7 @@ function createConversationItem(convId, meta) {
         const shareButton = document.createElement('button');
         shareButton.type = 'button';
         shareButton.className = 'send-feed-post-share';
-        shareButton.textContent = 'Enviar publicação';
+        shareButton.textContent = pendingFeedPostShare.shareType === 'bookNookImage' ? 'Enviar imagem' : 'Enviar publicação';
         shareButton.addEventListener('click', async event => {
             event.stopPropagation();
             shareButton.disabled = true;
@@ -1301,7 +1334,7 @@ function renderParticipantList(users) {
             const shareButton = document.createElement('button');
             shareButton.type = 'button';
             shareButton.className = 'send-feed-post-share';
-            shareButton.textContent = 'Enviar publicação';
+            shareButton.textContent = pendingFeedPostShare.shareType === 'bookNookImage' ? 'Enviar imagem' : 'Enviar publicação';
             shareButton.addEventListener('click', () => shareFeedPostToContact(user.id, user.name));
             item.appendChild(shareButton);
         }
@@ -1499,7 +1532,7 @@ function setAudioRecordingUI(recording) {
     status.textContent = recording ? 'Gravando áudio... Toque novamente para enviar.' : '';
 }
 
-async function uploadChatMedia(file, convId) {
+async function uploadChatMedia(file, convId, caption = '') {
     const uid = resolveActiveUserId();
     if (!convId) throw new Error('Selecione uma conversa antes de enviar o arquivo.');
     if (!uid) throw new Error('Entre na sua conta antes de enviar arquivos.');
@@ -1540,7 +1573,7 @@ async function uploadChatMedia(file, convId) {
         if (!url || !/^https?:\/\//i.test(url)) {
             throw new Error('O Firebase não retornou um link válido para o arquivo.');
         }
-        const sent = await sendMessage('', url, mediaType, null, convId);
+        const sent = await sendMessage(caption, url, mediaType, null, convId);
         if (!sent) {
             await snapshot.ref.delete();
             throw new Error('O arquivo foi enviado, mas a mensagem não pôde ser entregue.');
@@ -2078,14 +2111,31 @@ function renderMessage(msg, container, messageId, convId) {
         const details = document.createElement('div');
         const title = document.createElement('strong');
         title.textContent = book.titulo || 'Livro';
+        const source = document.createElement('span');
+        source.textContent = book.origem === 'openlibrary' ? 'Open Library · Catálogo externo' : '';
         const openButton = document.createElement('button');
         openButton.type = 'button';
-        openButton.textContent = 'Ver livro';
+        openButton.textContent = book.origem === 'openlibrary' ? 'Abrir Open Library' : 'Ver livro';
         openButton.addEventListener('click', () => {
+            const externalUrl = book.origem === 'openlibrary' ? getChatOpenLibraryUrl(book.external_url) : '';
+            if (externalUrl
+                && !isDirectChatBookPdf(book.link_acesso)) {
+                window.open(externalUrl, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            if (book.origem === 'openlibrary' && isDirectChatBookPdf(book.link_acesso)) {
+                sessionStorage.setItem('selectedBook', JSON.stringify(book));
+                sessionStorage.setItem('readerUrl', book.link_acesso);
+                sessionStorage.setItem('readerBookId', String(book.id));
+                window.location.href = '/leitor';
+                return;
+            }
             sessionStorage.setItem('selectedBook', JSON.stringify(book));
             window.location.href = '/livro';
         });
-        details.append(title, openButton);
+        details.append(title);
+        if (source.textContent) details.append(source);
+        details.append(openButton);
         card.append(cover, details);
         div.querySelector('.message-bubble').appendChild(card);
     }
@@ -2256,8 +2306,34 @@ document.addEventListener('DOMContentLoaded', async () => {
         loadConversations();
     });
 
+    const pendingBookNookImage = sessionStorage.getItem('pendingBookNookImageShare');
     const pendingFeedPost = sessionStorage.getItem('pendingFeedPostShare');
-    if (pendingFeedPost) {
+    if (pendingBookNookImage) {
+        try {
+            const imageShare = JSON.parse(pendingBookNookImage);
+            if (!imageShare.dataUrl?.startsWith('data:image/')) {
+                throw new Error('Imagem do Book Nook inválida.');
+            }
+            pendingFeedPostShare = {
+                postId: 'BOOKNOOK_IMAGE',
+                shareType: 'bookNookImage',
+                text: imageShare.text,
+                fileName: imageShare.fileName,
+                attachment: { type: 'image', url: imageShare.dataUrl }
+            };
+            const prompt = document.getElementById('feed-post-share-prompt');
+            if (prompt) {
+                prompt.style.display = 'block';
+                const promptText = document.getElementById('feed-post-share-prompt-text');
+                if (promptText) promptText.textContent = 'Escolha um contato ou uma conversa para compartilhar a imagem do Book Nook.';
+            }
+            document.body.classList.add('feed-post-share-mode');
+        } catch (error) {
+            console.error('Não foi possível carregar a imagem do Book Nook para compartilhar:', error);
+            alert('Não foi possível carregar a imagem do Book Nook.');
+            sessionStorage.removeItem('pendingBookNookImageShare');
+        }
+    } else if (pendingFeedPost) {
         try {
             pendingFeedPostShare = JSON.parse(pendingFeedPost);
             if (!pendingFeedPostShare?.postId) throw new Error('Dados da publicação inválidos.');
@@ -2274,6 +2350,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('cancel-feed-post-share')?.addEventListener('click', () => {
         pendingFeedPostShare = null;
         sessionStorage.removeItem('pendingFeedPostShare');
+        sessionStorage.removeItem('pendingBookNookImageShare');
         document.getElementById('feed-post-share-prompt').style.display = 'none';
         document.body.classList.remove('feed-post-share-mode');
         loadConversations();

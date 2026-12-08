@@ -23,13 +23,16 @@ function getBookData() {
 }
 
 function getClassificationIconPath(classification) {
-    const match = String(classification).match(/\d+/);
-    const age = match ? match[0] : 'L';
-    return `../images/classification_idication_${age}.png`;
+    const value = String(classification || '').trim();
+    const match = value.match(/\d+/);
+    const age = match ? match[0] : (/^livre$/i.test(value) ? '99' : '');
+    return ['10', '12', '14', '16', '18', '99'].includes(age)
+        ? `../images/classification_idication_${age}.png`
+        : '';
 }
 
 function createBookInvitePayload(book) {
-    return {
+    const payload = {
         id: String(book.id),
         titulo: book.titulo || 'Livro',
         autor: book.autor || '',
@@ -39,6 +42,49 @@ function createBookInvitePayload(book) {
         link_capa: book.link_capa || '',
         link_acesso: book.link_acesso || ''
     };
+    if (book.origem === 'openlibrary') {
+        Object.assign(payload, {
+            origem: book.origem,
+            fonte: book.fonte || 'Open Library',
+            external_url: book.external_url || '',
+            openlibrary_key: book.openlibrary_key || '',
+            first_publish_year: book.first_publish_year || null,
+            edition_count: book.edition_count || 0
+        });
+    }
+    return payload;
+}
+
+function isDirectBookPdf(book) {
+    if (window.PoefoOpenLibrary) {
+        return window.PoefoOpenLibrary.isDirectPdfUrl(book.link_acesso);
+    }
+    try {
+        const url = new URL(book.link_acesso);
+        return (url.protocol === 'https:' || url.protocol === 'http:')
+            && /\.pdf$/i.test(decodeURIComponent(url.pathname));
+    } catch {
+        return false;
+    }
+}
+
+function getOpenLibraryUrl(book) {
+    try {
+        const url = new URL(book.external_url);
+        return url.protocol === 'https:' && url.hostname === 'openlibrary.org' ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
+function escapeBookHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[character]));
 }
 
 const formatTimeAgo = (timestamp) => {
@@ -90,36 +136,49 @@ function renderComment(comment, commentId, prepend = false) {
     const commentItem = document.createElement('div');
     commentItem.classList.add('comment-item');
     commentItem.dataset.commentId = commentId; 
-    commentItem.dataset.userId = comment.userId; 
+    commentItem.dataset.userId = comment.userId || '';
 
     const timeDisplay = formatTimeAgo(comment.timestamp);
-    
-    const deleteButtonHTML = (comment.userId === currentUserId) ? 
-        `<span class="delete-icon" role="button" aria-label="Apagar Comentário">
-            <i class="fas fa-trash-alt"></i>
-        </span>` : '';
 
-    commentItem.innerHTML = `
-        <img src="${comment.userProfilePic || '../images/user_ic.png'}" 
-             onerror="this.src='../images/user_ic.png';"
-             alt="Pic" class="avatar comment-avatar">
-        <div class="comment-content-wrapper">
-            <span class="comment-user">${comment.userName}</span>
-            <span class="comment-text">${comment.text}</span>
-            <div class="comment-actions">
-                <span class="comment-time">${timeDisplay}</span>
-                ${deleteButtonHTML}
-            </div>
-        </div>
-    `;
+    const avatar = document.createElement('img');
+    avatar.src = comment.userProfilePic || '../images/user_ic.png';
+    avatar.alt = '';
+    avatar.className = 'avatar comment-avatar';
+    avatar.addEventListener('error', () => {
+        avatar.src = '../images/user_ic.png';
+    }, { once: true });
 
-    const deleteIcon = commentItem.querySelector('.delete-icon');
-    if (deleteIcon) {
-        deleteIcon.addEventListener('click', (e) => {
-            e.stopPropagation(); 
-            handleDeleteComment(currentBookId, commentId, commentItem); 
+    const content = document.createElement('div');
+    content.className = 'comment-content-wrapper';
+    const userName = document.createElement('span');
+    userName.className = 'comment-user';
+    userName.textContent = comment.userName || 'Leitor';
+    const text = document.createElement('span');
+    text.className = 'comment-text';
+    text.textContent = comment.text || '';
+
+    const actions = document.createElement('div');
+    actions.className = 'comment-actions';
+    const time = document.createElement('span');
+    time.className = 'comment-time';
+    time.textContent = timeDisplay;
+    actions.appendChild(time);
+
+    if (comment.userId === currentUserId) {
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'delete-icon';
+        deleteButton.setAttribute('aria-label', 'Apagar comentário');
+        deleteButton.innerHTML = '<i class="fas fa-trash-alt" aria-hidden="true"></i>';
+        deleteButton.addEventListener('click', event => {
+            event.stopPropagation();
+            handleDeleteComment(currentBookId, commentId, commentItem);
         });
+        actions.appendChild(deleteButton);
     }
+
+    content.append(userName, text, actions);
+    commentItem.append(avatar, content);
 
     if (prepend) {
         commentList.prepend(commentItem);
@@ -143,7 +202,7 @@ async function handleComment(inputElement, bookId) {
     }
 
     const commentButton = document.querySelector('.bottom-bar .send-icon');
-    commentButton.style.opacity = '0.5'; 
+    if (commentButton) commentButton.disabled = true;
     
     // Aqui eu crio o nó book_comments quando ele ainda não existe.
     const commentRef = db.ref(`book_comments/${bookId}`).push();
@@ -164,7 +223,7 @@ async function handleComment(inputElement, bookId) {
         // Esta mensagem de erro é a mais importante para debug!
         alert(`❌ Falha ao salvar o comentário. Isso pode ser um erro de conexão. Erro: ${error.message}`);
     } finally {
-        commentButton.style.opacity = '1';
+        if (commentButton) commentButton.disabled = false;
     }
 }
 
@@ -234,12 +293,25 @@ async function loadBookDetails() {
     const bookSessionData = getBookData();
     const container = document.getElementById('book-details-container');
 
-    if (!bookSessionData || !bookSessionData.id || !db) {
-        container.innerHTML = '<p style="color:red; padding:20px; text-align:center;">Erro ao carregar dados do livro ou Firebase.</p>';
+    if (!bookSessionData || !bookSessionData.id) {
+        container.innerHTML = '<p style="color:red; padding:20px; text-align:center;">Erro ao carregar os dados do livro.</p>';
         return;
     }
     
     currentBookId = bookSessionData.id; 
+
+    if (bookSessionData.origem === 'openlibrary' || String(bookSessionData.id).startsWith('openlibrary:')) {
+        currentBookData = { ...bookSessionData, origem: 'openlibrary' };
+        renderBookDetails(currentBookData);
+        setupEventListeners(currentBookData);
+        isDataLoaded = true;
+        return;
+    }
+
+    if (!db) {
+        container.innerHTML = '<p style="color:red; padding:20px; text-align:center;">Erro ao conectar ao Firebase.</p>';
+        return;
+    }
 
     const bookRef = db.ref(`${LIVROS_RTDB_PATH}/${currentBookId}`);
     
@@ -262,16 +334,55 @@ async function loadBookDetails() {
 
 function renderBookDetails(book) {
     const container = document.getElementById('book-details-container');
-    const coverUrl = book.link_capa || 'https://via.placeholder.com/150x200?text=Capa+Ausente';
-    const title = book.titulo || 'Título Não Informado';
-    const author = book.autor || 'Autor Desconhecido';
+    const coverUrl = escapeBookHtml(book.link_capa || 'https://via.placeholder.com/150x200?text=Capa+Ausente');
+    const title = escapeBookHtml(book.titulo || 'Título Não Informado');
+    const author = escapeBookHtml(book.autor || 'Autor Desconhecido');
     const sinopse = book.sinopse || 'Sem sinopse disponível.';
-    const genero = book.genero || 'Gênero Não Informado';
+    const genero = escapeBookHtml(book.genero || 'Gênero Não Informado');
     const linkAcesso = book.link_acesso || '';
-    const classificationValue = book.classificacao || 'Livre';
+    const classificationValue = escapeBookHtml(book.classificacao || '');
     const classificationIconPath = getClassificationIconPath(classificationValue);
-    
+    const hasValidatedClassification = book.origem !== 'openlibrary'
+        && Boolean(classificationValue)
+        && Boolean(classificationIconPath);
+    const isOpenLibraryBook = book.origem === 'openlibrary';
+    const directPdf = isOpenLibraryBook && isDirectBookPdf(book);
+    const externalUrl = isOpenLibraryBook ? getOpenLibraryUrl(book) : '';
+    const readUrl = isOpenLibraryBook
+        ? (directPdf ? book.link_acesso : externalUrl)
+        : linkAcesso;
     const authorLine = `Autor: ${author}`;
+    const classificationIndicator = hasValidatedClassification
+        ? `<span class="book-classification-indicator" role="img"
+                aria-label="Classificação indicativa: ${classificationValue}"
+                title="Classificação indicativa: ${classificationValue}">
+                <img src="${classificationIconPath}" alt="" class="classification-icon">
+            </span>`
+        : `<button id="classification-warning-button" class="book-action-icon book-classification-indicator book-classification-warning"
+                type="button" aria-label="Classificação indicativa não verificada"
+                aria-haspopup="dialog" aria-controls="classification-warning-dialog"
+                title="Ver aviso sobre a classificação indicativa">
+                <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+            </button>`;
+    const classificationWarningDialog = hasValidatedClassification ? '' : `
+        <dialog class="classification-warning-dialog" id="classification-warning-dialog"
+            aria-labelledby="classification-warning-title" aria-describedby="classification-warning-message">
+            <div class="classification-warning-content">
+                <button class="classification-warning-close" id="classification-warning-close"
+                    type="button" aria-label="Fechar aviso">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+                <span class="classification-warning-symbol" aria-hidden="true">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </span>
+                <h2 id="classification-warning-title">Classificação indicativa não verificada</h2>
+                <p id="classification-warning-message">
+                    Este título integra um acervo independente e sua classificação indicativa não foi validada com exatidão pela Poefo Library.
+                    Recomendamos consultar fontes adicionais antes da leitura, especialmente para menores de idade.
+                </p>
+                <button class="classification-warning-confirm" id="classification-warning-confirm" type="button">Entendi</button>
+            </div>
+        </dialog>`;
 
     container.innerHTML = `
         <div class="main-content-header" style="--book-cover-url: url('${coverUrl}');">
@@ -282,32 +393,46 @@ function renderBookDetails(book) {
             <h1 class="book-title-detail">${title}</h1>
             <p class="book-author-detail">${authorLine}</p>
             <p class="book-metadata-tags">${genero}</p>
-            <div class="book-classification">
-                <img src="${classificationIconPath}" alt="" class="classification-icon">
-                <span>Classificação indicativa: ${classificationValue}</span>
-            </div>
+            ${isOpenLibraryBook ? '<p class="book-source-badge">📚 Open Library · Catálogo externo</p>' : ''}
         </div>
 
         <div class="read-button-container-central">
-            <button id="ler-btn-main" class="ler-btn-main ${!linkAcesso ? 'disabled' : ''}" ${!linkAcesso ? 'disabled' : ''}>Ler Livro</button>
-            <div class="book-invite-actions">
-                <button id="invite-publication-btn" class="book-invite-btn">Convidar para ler</button>
-                <button id="invite-contact-btn" class="book-invite-btn book-invite-btn-secondary">Convidar contato</button>
+            <button id="ler-btn-main" class="ler-btn-main ${!readUrl ? 'disabled' : ''}" ${!readUrl ? 'disabled' : ''}>
+                <i class="fas fa-book-open" aria-hidden="true"></i>
+                ${isOpenLibraryBook && !directPdf ? 'Abrir Open Library' : 'Ler Livro'}
+            </button>
+            <div class="book-action-toolbar" role="group" aria-label="Ações do livro">
+                ${classificationIndicator}
+                <button id="add-book-shelf-btn" class="book-action-icon" type="button"
+                    aria-label="Adicionar à estante" title="Adicionar à estante">
+                    <i class="far fa-bookmark" aria-hidden="true"></i>
+                </button>
+                <button id="invite-publication-btn" class="book-action-icon" type="button"
+                    aria-label="Convidar para ler" title="Convidar para ler">
+                    <i class="fas fa-share-alt" aria-hidden="true"></i>
+                </button>
+                <button id="invite-contact-btn" class="book-action-icon" type="button"
+                    aria-label="Convidar contato" title="Convidar contato">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" aria-hidden="true">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-9 8.5 9.6 9.6 0 0 1-4-.8L3 21l1.8-4.4A8.2 8.2 0 0 1 3 11.5a8.38 8.38 0 0 1 9-8.5 8.38 8.38 0 0 1 9 8.5Z"></path>
+                    </svg>
+                </button>
             </div>
         </div>
 
         <div class="book-section sinopse-section">
             <h3 class="section-title">Sinopse</h3>
-            <p class="book-sinopse">${sinopse}</p>
+            <p class="book-sinopse">${escapeBookHtml(sinopse)}</p>
         </div>
 
         <div class="book-section comments-section">
             <h3 class="section-title">Comentários (<span id="comments-count">0</span>)</h3>
-            <div class="comment-list" id="book-comments-list">
-                </div>
+            <div class="comment-list" id="book-comments-list"></div>
         </div>
         
         <div style="height: 70px;"></div>
+        ${classificationWarningDialog}
     `;
 }
 
@@ -315,13 +440,49 @@ function setupEventListeners(book) {
      if (!book) return;
      
     const lerBtnMain = document.getElementById('ler-btn-main');
-    if (lerBtnMain && book.link_acesso) {
+    const externalUrl = book.origem === 'openlibrary' ? getOpenLibraryUrl(book) : '';
+    if (lerBtnMain && externalUrl && !isDirectBookPdf(book)) {
+        lerBtnMain.onclick = () => window.open(externalUrl, '_blank', 'noopener,noreferrer');
+    } else if (lerBtnMain && book.link_acesso) {
         lerBtnMain.onclick = function() {
             sessionStorage.setItem('readerUrl', book.link_acesso);
             sessionStorage.setItem('readerBookId', String(book.id));
             window.location.href = '/leitor';
         };
     }
+
+    const classificationDialog = document.getElementById('classification-warning-dialog');
+    const closeClassificationDialog = () => classificationDialog?.close();
+    document.getElementById('classification-warning-button')?.addEventListener('click', () => {
+        classificationDialog?.showModal();
+    });
+    document.getElementById('classification-warning-close')?.addEventListener('click', closeClassificationDialog);
+    document.getElementById('classification-warning-confirm')?.addEventListener('click', closeClassificationDialog);
+
+    document.getElementById('add-book-shelf-btn')?.addEventListener('click', async event => {
+        const button = event.currentTarget;
+        if (!window.PoefoShelf) {
+            alert('Não foi possível acessar a estante agora. Tente novamente.');
+            return;
+        }
+        button.disabled = true;
+        button.setAttribute('aria-label', 'Salvando na estante');
+        button.title = 'Salvando na estante';
+        button.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i>';
+        try {
+            const result = await window.PoefoShelf.addBook(book);
+            const label = result.alreadySaved ? 'Este livro já está na estante' : 'Adicionado à estante';
+            button.setAttribute('aria-label', label);
+            button.title = label;
+            button.innerHTML = '<i class="fas fa-bookmark" aria-hidden="true"></i>';
+        } catch (error) {
+            console.error('Não foi possível adicionar o livro à estante:', error);
+            button.disabled = false;
+            button.setAttribute('aria-label', 'Tentar adicionar à estante novamente');
+            button.title = 'Tentar novamente';
+            button.innerHTML = '<i class="far fa-bookmark" aria-hidden="true"></i>';
+        }
+    });
 
     document.getElementById('invite-publication-btn')?.addEventListener('click', () => {
         sessionStorage.setItem('pendingBookPublicationInvite', JSON.stringify(createBookInvitePayload(book)));
@@ -344,7 +505,7 @@ function setupEventListeners(book) {
             handleComment(commentInput, currentBookId);
         });
 
-        commentInput.addEventListener('keypress', (e) => {
+        commentInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault(); 
                 handleComment(commentInput, currentBookId);
@@ -354,7 +515,7 @@ function setupEventListeners(book) {
         loadBookComments(currentBookId);
     } else if (!db) {
          if (commentInput) commentInput.disabled = true;
-         if (commentButton) commentButton.style.opacity = '0.5';
+         if (commentButton) commentButton.disabled = true;
          if (commentInput) commentInput.placeholder = "Comentários desativados: Conexão Firebase falhou.";
     }
 }

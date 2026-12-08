@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Library - Poefo Library</title>
+    <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
+    <link rel="stylesheet" href="../style/style_home.css">
+    <link rel="stylesheet" href="../style/style_theme.css">
+    <link rel="stylesheet" href="../style/style_open_library.css">
+    <script src="../scripts/theme.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo-section">
+                <img src="../images/Logo_Poefo.png" alt="Logo" class="logo">
+                <span class="app-title">Poefo Library</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="/inicio" class="nav-link">Início</a>
+                <a href="/open-library" class="nav-link active">Open Library</a>
+                <a href="/jogos" class="nav-link">Games</a>
+                <a href="/feed" class="nav-link">Feed</a>
+                <a href="/criar" class="nav-link">Criar</a>
+                <a href="/perfil" class="nav-link">Conta</a>
+            </nav>
+        </aside>
+
+        <main class="main-content open-library-main">
+            <header class="top-bar-custom home-top-bar">
+                <a href="/inicio" class="mobile-app-brand" aria-label="Ir para o início">
+                    <img src="../images/Logo_Poefo.png" alt="Poefo Library" class="mobile-app-icon">
+                </a>
+                <div class="search-input-wrapper">
+                    <img src="../images/search.png" alt="" class="search-ic">
+                    <input type="search" id="open-library-query" placeholder="Buscar título, autor ou assunto"
+                        aria-label="Buscar no catálogo Open Library">
+                </div>
+                <h1 class="page-header-title">Open Library</h1>
+                <div class="header-actions">
+                    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Alternar tema"
+                        title="Alternar tema">
+                        <svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="4"></circle>
+                            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+                        </svg>
+                        <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24"
+                            fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.6 6.6 0 0 0 21 12.8Z"></path>
+                        </svg>
+                    </button>
+                    <a href="/perfil" class="user-avatar-link" aria-label="Abrir perfil">
+                        <img src="../images/user_ic.png" alt="" class="avatar">
+                    </a>
+                </div>
+            </header>
+
+            <section class="content-section open-library-section">
+                <aside class="openlibrary-poster"
+                    style="--openlibrary-poster-image: url('../images/open-library-banner.png');"
+                    aria-label="Apresentação da Open Library">
+                    <div class="openlibrary-poster-content">
+                        <span class="openlibrary-poster-kicker">CATÁLOGO INTERNACIONAL</span>
+                        <h3>Conheça a Open Library.</h3>
+                        <p>Uma biblioteca aberta com livros e edições de diferentes partes do mundo. Pesquise, descubra e salve títulos na sua estante.</p>
+                        <a class="openlibrary-poster-link" href="https://openlibrary.org" target="_blank"
+                            rel="noopener noreferrer">
+                            Visitar Open Library <span aria-hidden="true">↗</span>
+                        </a>
+                        <div class="openlibrary-poster-meta">
+                            <span>Open Library</span>
+                            <span>Dados e catálogo fornecidos pela plataforma de origem.</span>
+                        </div>
+                    </div>
+                    <div class="openlibrary-poster-mark" aria-hidden="true">OL</div>
+                </aside>
+
+                <form id="open-library-search-form" class="open-library-search-form" role="search">
+                    <label class="sr-only" for="open-library-query">Buscar livros na Open Library</label>
+                    <button type="submit" class="open-library-search-button">Buscar</button>
+                </form>
+
+                <p id="open-library-status" class="open-library-status" role="status" aria-live="polite">
+                    Carregando até 200 livros...
+                </p>
+                <div id="open-library-grid" class="grid-list-container open-library-grid"></div>
+
+                <nav class="open-library-pagination" aria-label="Paginação do catálogo Open Library">
+                    <button type="button" id="open-library-previous" disabled>Anterior</button>
+                    <span id="open-library-page"></span>
+                    <button type="button" id="open-library-next" disabled>Próxima</button>
+                </nav>
+            </section>
+        </main>
+
+        <nav class="mobile-nav">
+            <a href="/inicio" class="nav-item"><img src="../images/ic_home.png" alt="Início"></a>
+            <a href="/open-library" class="nav-item active"><img src="../images/ic_edition.png" alt="Open Library"></a>
+            <a href="/feed" class="nav-item"><img src="../images/ic_cloud_off_white.png" alt="Feed"></a>
+            <a href="/perfil" class="nav-item"><img src="../images/user_ic.png" alt="Perfil"></a>
+        </nav>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="../scripts/firebase-config.js"></script>
+    <script src="../scripts/book-shelf-api.js"></script>
+    <script src="../scripts/openlibrary-api.js"></script>
+    <script src="../scripts/script_open_library.js"></script>
+</body>
+</html>

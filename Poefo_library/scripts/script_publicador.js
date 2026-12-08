@@ -796,7 +796,20 @@ async function handlePostSubmission() {
         postData.attachment = {
             type: 'book_attachment',
             bookId: finalBookJSON.id,
-            título: finalBookJSON.titulo
+            título: finalBookJSON.titulo,
+            ...(finalBookJSON.origem === 'openlibrary'
+                ? { bookData: {
+                    id: String(finalBookJSON.id),
+                    titulo: finalBookJSON.titulo || 'Livro',
+                    autor: finalBookJSON.autor || '',
+                    link_capa: finalBookJSON.link_capa || '',
+                    link_acesso: finalBookJSON.link_acesso || '',
+                    origem: finalBookJSON.origem,
+                    fonte: finalBookJSON.fonte || 'Open Library',
+                    external_url: finalBookJSON.external_url || '',
+                    openlibrary_key: finalBookJSON.openlibrary_key || ''
+                } }
+                : {})
         };
     }
     
@@ -851,6 +864,27 @@ document.addEventListener('DOMContentLoaded', () => {
             console.warn('Não foi possível carregar o score compartilhado:', error);
         }
         sessionStorage.removeItem('pendingShareScore');
+    }
+
+    const pendingBookNookPost = sessionStorage.getItem('pendingBookNookImagePost');
+    if (pendingBookNookPost) {
+        try {
+            const parsed = JSON.parse(pendingBookNookPost);
+            if (!parsed.dataUrl || !parsed.dataUrl.startsWith('data:image/')) {
+                throw new Error('A imagem compartilhada do Book Nook é inválida.');
+            }
+            const textArea = document.getElementById('post-text-area');
+            if (textArea) {
+                textArea.value = parsed.text || '🏡 Meu Book Nook na Poefo Library!';
+                checkTextLength();
+            }
+            const imageFile = dataUrlToFile(parsed.dataUrl, parsed.fileName || `poefo-book-nook-${Date.now()}.jpg`);
+            attachMediaToPost('image', { url: parsed.dataUrl, file: imageFile });
+        } catch (error) {
+            console.error('Não foi possível preparar a imagem do Book Nook para o feed:', error);
+            alert('Não foi possível carregar a imagem do Book Nook para a publicação.');
+        }
+        sessionStorage.removeItem('pendingBookNookImagePost');
     }
 
     const pendingBookInvite = sessionStorage.getItem('pendingBookPublicationInvite');

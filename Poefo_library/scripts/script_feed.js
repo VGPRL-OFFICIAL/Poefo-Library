@@ -19,6 +19,15 @@ let currentUserId = sessionStorage.getItem('currentUserId') || null;
 let currentUserName = sessionStorage.getItem('currentUserName') || 'Leitor Anônimo';
 let currentUserPic = sessionStorage.getItem('currentUserPic') || '../images/user_ic.png';
 
+function escapeFeedHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    }[character]));
+}
 
 // --- Funções de Utilitários ---
 const formatTimeAgo = (timestamp) => {
@@ -54,11 +63,21 @@ function normalizePost(raw) {
     let attachment = null;
     const a = raw.attachment || raw.anexo || raw.anexo_de_livro || null;
     if (a) {
-        const bookId = a.bookId || a.bookID || a.id_livro || a.book || a.título || a.titulo;
+        const bookData = a.bookData && typeof a.bookData === 'object'
+            ? a.bookData
+            : a.book && typeof a.book === 'object'
+                ? a.book
+                : null;
+        const bookId = a.bookId || a.bookID || a.id_livro || bookData?.id
+            || (typeof a.book === 'string' ? a.book : null) || a.título || a.titulo;
         const imageUrl = a.url || a.link || a.imageUrl || a.imagem || a.image || a.src || a.link_imagem;
 
         if (bookId !== undefined && bookId !== null && String(bookId) !== 'nulo') {
-            attachment = { type: 'book_attachment', bookId: String(bookId) };
+            attachment = {
+                type: 'book_attachment',
+                bookId: String(bookId),
+                ...(bookData ? { bookData } : {})
+            };
         } else if (imageUrl) {
             attachment = { type: 'image', url: imageUrl };
         }
@@ -257,7 +276,11 @@ function shareFeedPost(post) {
                         titulo: book.titulo || 'Livro',
                         autor: book.autor || '',
                         link_capa: book.link_capa || '',
-                        link_acesso: book.link_acesso || ''
+                        link_acesso: book.link_acesso || '',
+                        origem: book.origem || '',
+                        fonte: book.fonte || '',
+                        external_url: book.external_url || '',
+                        openlibrary_key: book.openlibrary_key || ''
                     } : null;
                 })()
             }
@@ -506,15 +529,18 @@ function createPostElement(post) {
     if (post.attachment && post.attachment.type === 'book_attachment') {
         book = booksMap.get(String(post.attachment.bookId));
         if (book) {
+            const sourceLabel = book.origem === 'openlibrary'
+                ? '<p class="book-genre">📚 Open Library · Catálogo externo</p>'
+                : '<p class="book-genre"><i class="fa-solid fa-book-open"></i> Clique para Detalhes</p>';
             attachmentHTML = `
                 <div class="book-attachment clickable-attachment" data-book-id="${book.id}" title="Ver Detalhes do Livro">
-                    <img src="${book.link_capa || 'https://via.placeholder.com/60x90?text=Capa'}"
+                    <img src="${escapeFeedHtml(book.link_capa || 'https://via.placeholder.com/60x90?text=Capa')}"
                              onerror="this.src='https://via.placeholder.com/60x90?text=Capa';"
                              alt="Capa do Livro" class="book-cover">
                     <div class="book-info">
-                        <p class="book-title">${book.titulo}</p>
-                        <p class="book-author">Por: ${book.autor || 'Desconhecido'}</p>
-                        <p class="book-genre"><i class="fa-solid fa-book-open"></i> Clique para Detalhes</p>
+                        <p class="book-title">${escapeFeedHtml(book.titulo)}</p>
+                        <p class="book-author">Por: ${escapeFeedHtml(book.autor || 'Desconhecido')}</p>
+                        ${sourceLabel}
                     </div>
                 </div>
             `;
@@ -716,6 +742,10 @@ async function loadFeed() {
 
         // Normaliza posts, carrega seguidos e renderiza tendências
         allPostsData = rawPosts.map(normalizePost);
+        allPostsData.forEach(post => {
+            const bookData = post.attachment?.bookData;
+            if (bookData && bookData.id) booksMap.set(String(bookData.id), bookData);
+        });
         await loadFollowingSet();
         renderTrendsFromPosts(allPostsData);
 

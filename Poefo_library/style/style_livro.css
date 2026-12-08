@@ -38,7 +38,7 @@ body.livro-page .main-content {
     width: calc(100% - 240px);
     max-width: none;
     margin: 0;
-    padding: 24px clamp(20px, 3vw, 48px) 100px;
+    padding: 0 0 100px;
 }
 
 body.livro-page .main-screen,
@@ -163,12 +163,16 @@ body.livro-page #book-details-container {
 
 /* --- Botão Ler Central --- */
 .read-button-container-central {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 0 20px 20px;
     background-color: var(--card-background);
 }
 
 .ler-btn-main {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     padding: 12px;
     border: none;
     border-radius: 8px;
@@ -178,6 +182,10 @@ body.livro-page #book-details-container {
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.2s, opacity 0.2s;
+}
+
+.ler-btn-main i {
+    margin-right: 8px;
 }
 
 .ler-btn-main:hover:not(:disabled) {
@@ -190,27 +198,55 @@ body.livro-page #book-details-container {
     opacity: 0.8;
 }
 
-.book-invite-actions {
+.book-action-toolbar {
     display: flex;
-    gap: 10px;
-    margin-top: 10px;
+    align-items: center;
+    gap: 8px;
 }
 
-.book-invite-btn {
-    flex: 1;
-    padding: 10px 12px;
-    border: 1px solid var(--primary-color);
-    border-radius: 8px;
+.book-action-icon,
+.book-classification-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
     background: var(--card-background);
-    color: var(--primary-color);
-    font-size: 0.95em;
-    font-weight: 600;
-    cursor: pointer;
 }
 
-.book-invite-btn-secondary {
-    border-color: var(--border-color);
+.book-action-icon {
+    color: var(--action-icon-color);
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.2s;
+}
+
+.book-classification-indicator {
+    cursor: help;
+}
+
+.book-classification-warning {
+    color: #b45309;
+}
+
+.book-classification-warning:hover:not(:disabled) {
+    color: #92400e;
+    border-color: #b45309;
+}
+
+.book-action-icon:hover:not(:disabled) {
     color: var(--text-color);
+    background: var(--background-color);
+    border-color: var(--action-icon-color);
+}
+
+.book-action-icon:disabled {
+    cursor: default;
+    opacity: 0.55;
 }
 
 .classification-icon {
@@ -220,13 +256,89 @@ body.livro-page #book-details-container {
     flex-shrink: 0;
 }
 
-.book-classification {
+.book-source-badge {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    margin: 0 0 20px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--background-color);
     color: var(--secondary-text-color);
-    font-size: 0.9em;
+    font-size: 0.85em;
+    font-weight: 600;
+}
+
+.classification-warning-dialog {
+    width: min(420px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    color: var(--text-color);
+    background: var(--card-background);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.24);
+}
+
+.classification-warning-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(3px);
+}
+
+.classification-warning-content {
+    position: relative;
+    padding: 28px;
+    text-align: center;
+}
+
+.classification-warning-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-text-color);
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.classification-warning-symbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.14);
+    font-size: 1.25rem;
+}
+
+.classification-warning-content h2 {
+    margin: 0 0 10px;
+    font-size: 1.2rem;
+}
+
+.classification-warning-content p {
+    margin: 0;
+    color: var(--secondary-text-color);
+    font-size: 0.95rem;
+    line-height: 1.6;
+}
+
+.classification-warning-confirm {
+    min-width: 120px;
+    margin-top: 20px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 999px;
+    color: #fff;
+    background: var(--primary-color);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 /* --- Sinopse e Comentários --- */
@@ -310,12 +422,24 @@ body.livro-page #book-details-container {
 
 /* Aqui eu estilizo o ícone de exclusão. */
 .delete-icon {
+    border: 0;
+    background: transparent;
     color: #dc3545; /* Cor vermelha para exclusão */
     font-size: 1.1em;
     cursor: pointer;
     margin-left: auto; /* Empurra para a direita */
     padding: 5px; 
     transition: color 0.2s;
+}
+
+.delete-icon:focus-visible,
+.book-action-icon:focus-visible,
+.ler-btn-main:focus-visible,
+.bottom-bar .send-icon:focus-visible,
+.classification-warning-close:focus-visible,
+.classification-warning-confirm:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 3px;
 }
 
 .delete-icon:hover {
@@ -350,6 +474,11 @@ body.livro-page #book-details-container {
 }
 
 .bottom-bar .send-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
     font-size: 1.4em;
     color: var(--primary-color);
     cursor: pointer;
@@ -357,12 +486,32 @@ body.livro-page #book-details-container {
     transition: opacity 0.2s;
 }
 
-.bottom-bar .send-icon:hover {
+.bottom-bar .send-icon:hover:not(:disabled) {
     opacity: 0.8;
+}
+
+.bottom-bar .send-icon:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
 }
 
 @media (max-width: 768px) {
     .bottom-bar {
         bottom: 50px;
+    }
+
+    .read-button-container-central {
+        gap: 8px;
+    }
+
+    .book-action-toolbar {
+        gap: 6px;
+    }
+
+    .book-action-icon,
+    .book-classification-indicator {
+        width: 38px;
+        height: 38px;
+        flex-basis: 38px;
     }
 }

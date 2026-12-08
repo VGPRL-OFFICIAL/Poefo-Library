@@ -1,5 +1,5 @@
 window.PoefoAuthProfile = (() => {
-    const PRIVACY_POLICY_VERSION = '1.0';
+    const PRIVACY_POLICY_VERSION = '1.1';
 
     function usersRef() {
         return firebase.database().ref('usuarios');

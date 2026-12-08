@@ -1,4 +1,9 @@
-<title>Book Nook 3D — Poefo</title>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Book Nook 3D — Poefo</title>
     <link rel="icon" href="../images/Logo_Poefo.png" type="image/png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -10,6 +15,12 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Three.js r128 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Firebase & Progresso dos Jogos (se presentes no ambiente) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="../scripts/firebase-config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="../scripts/script_progress.js"></script>
 
     <script>
         tailwind.config = {
@@ -70,6 +81,14 @@
             background: #6E6C66;
         }
 
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
         #viewport-wrapper {
             background: radial-gradient(circle at center, #FAF8F5 0%, #E6E2D8 100%);
             touch-action: none;
@@ -90,19 +109,22 @@
         }
 
         .editorial-panel {
-            background: rgba(255, 255, 255, 0.94);
+            background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(12px);
             border: 1px solid #DFDCD2;
         }
     </style>
 </head>
 <body class="font-sans antialiased h-[100dvh] w-screen flex flex-col overflow-hidden">
-    <header class="h-14 border-b border-canvas-300 bg-canvas-100/95 px-3 sm:px-5 flex items-center justify-between shrink-0 z-30">
+    <header class="min-h-14 py-1.5 border-b border-canvas-300 bg-canvas-100/95 px-2.5 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30">
         <!-- Título & Modo -->
-        <div class="flex items-center gap-2.5">
-            <img src="../images/Logo_Poefo.png" alt="Poefo Libraly Logo" class="w-8 h-8">
-            <div>
-                <h1 class="font-display text-sm sm:text-base font-bold tracking-tight text-ink-900 leading-none">
+        <div class="flex items-center gap-2 shrink-0">
+            <a href="/jogos" class="w-8 h-8 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Voltar para Games" aria-label="Voltar para Games">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </a>
+            <img src="../images/Logo_Poefo.png" alt="Poefo Libraly Logo" class="w-8 h-8 shrink-0">
+            <div class="leading-tight">
+                <h1 class="font-display text-sm sm:text-base font-bold tracking-tight text-ink-900 leading-none whitespace-nowrap">
                    Poefo Library
                 </h1>
                 <span class="text-[11px] text-ink-500 hidden sm:inline">Estúdio Virtual</span>
@@ -126,167 +148,168 @@
             </button>
         </div>
 
-        <!-- Moedas Literárias, Iluminação, Baixar Foto & Salvar -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
-            <!-- Saldo de Moedas -->
-            <div class="flex items-center gap-1.5 bg-white border border-canvas-300 px-2.5 py-1 rounded-full shadow-2xs">
-                <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-500"></i>
-                <span id="coin-balance" class="text-xs font-bold text-ink-900">1.500</span>
-                <button type="button" onclick="earnReadingCoins()" class="ml-0.5 w-4 h-4 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center text-[11px] font-bold transition-colors cursor-pointer" title="Ganhar +300 Moedas de Leitura">
-                    +
+        <!-- Moedas dos Jogos, Iluminação, Baixar Foto & Salvar -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- Saldo de Moedas Convertido da Pontuação dos Jogos -->
+            <div id="coin-wallet-badge" class="flex items-center gap-1.5 bg-white border border-canvas-300 px-2.5 py-1.5 rounded-full shadow-2xs shrink-0" title="Moedas convertidas da sua pontuação nos jogos (1 pt = 1 moeda)">
+                <i data-lucide="coins" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                <span id="coin-balance" class="text-xs sm:text-sm font-bold text-ink-900 tabular-nums">0</span>
+                <span class="hidden xl:inline text-[11px] font-medium text-ink-500 tabular-nums" id="game-score-hint">• Jogos: 0 pts</span>
+                <button type="button" onclick="syncCoinsFromGames(true)" class="ml-0.5 w-6 h-6 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Sincronizar pontuação dos jogos">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
                 </button>
             </div>
 
             <!-- Ambiente Dia/Entardecer/Noite LED -->
-            <button type="button" onclick="cycleLightingMode()" id="btn-lighting-mode" class="w-8 h-8 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 flex items-center justify-center transition-colors cursor-pointer" title="Alternar Iluminação (Dia / Entardecer / Noite LED)">
+            <button type="button" onclick="cycleLightingMode()" id="btn-lighting-mode" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Alternar Iluminação (Dia / Entardecer / Noite LED)">
                 <i data-lucide="sun-moon" class="w-4 h-4"></i>
             </button>
 
             <!-- Botão Baixar Foto para Compartilhar -->
-            <button type="button" onclick="downloadBookNookImage()" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer" title="Baixar foto do seu Book Nook para compartilhar">
-                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
-                <span>Baixar Foto</span>
+            <button type="button" onclick="downloadBookNookImage()" class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer shrink-0" title="Baixar foto do seu Book Nook para compartilhar">
+                <i data-lucide="camera" class="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"></i>
+                <span class="hidden sm:inline whitespace-nowrap">Baixar Foto</span>
             </button>
 
             <!-- Salvar Projeto -->
-            <button type="button" onclick="saveBookNookState()" class="p-2 sm:px-3 sm:py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 font-semibold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer" title="Salvar Progresso">
-                <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
-                <span class="hidden md:inline">Salvar</span>
+            <button type="button" onclick="saveBookNookState()" class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-white hover:bg-canvas-200 border border-canvas-300 text-ink-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0" title="Salvar Progresso">
+                <i data-lucide="bookmark-check" class="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"></i>
+                <span class="hidden md:inline whitespace-nowrap">Salvar</span>
             </button>
         </div>
     </header>
 
     <!-- ÁREA PRINCIPAL (Viewport 3D + Loja Lateral) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative min-h-0">
         
         <!-- VIEWPORT 3D INTERATIVO -->
-        <div class="relative flex-none h-[56vh] lg:flex-1 lg:h-full overflow-hidden" id="viewport-wrapper">
+        <div class="relative flex-none h-[46dvh] sm:h-[50dvh] lg:flex-1 lg:h-full overflow-hidden" id="viewport-wrapper">
             <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
             <!-- Barra Flutuante Superior Esquerda: Seleção de Paredes & Planta Baixa (MINIMIZÁVEL) -->
-            <div class="absolute top-3 left-3 z-20 flex flex-col gap-2 max-w-[calc(100%-24px)]">
+            <div class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-20 flex flex-col gap-2 max-w-[calc(100%-20px)] sm:max-w-[calc(100%-24px)]">
                 <div id="structure-panel" class="editorial-panel rounded-[20px] shadow-md transition-all duration-200 overflow-hidden">
                     <!-- Cabeçalho Clicável para Minimizar/Expandir -->
-                    <div onclick="toggleStructurePanel()" class="flex items-center justify-between gap-2.5 px-3 py-2 cursor-pointer hover:bg-canvas-200/60 transition-colors">
-                        <span class="text-xs font-bold text-ink-900 flex items-center gap-1.5">
-                            <i data-lucide="paintbrush" class="w-3.5 h-3.5 text-ink-900"></i>
+                    <div onclick="toggleStructurePanel()" class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-canvas-200/60 transition-colors">
+                        <span class="text-xs font-bold text-ink-900 flex items-center gap-1.5 whitespace-nowrap">
+                            <i data-lucide="paintbrush" class="w-3.5 h-3.5 text-ink-900 shrink-0"></i>
                             <span>Estrutura & Paredes</span>
                         </span>
-                        <div class="flex items-center gap-1.5">
-                            <span id="structure-active-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-canvas-200 text-ink-600">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="structure-active-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-canvas-200 text-ink-600 whitespace-nowrap">
                                 Piso
                             </span>
-                            <button type="button" id="btn-toggle-structure" class="w-6 h-6 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors" title="Minimizar / Expandir">
-                                <i data-lucide="chevron-up" id="structure-chevron" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+                            <button type="button" id="btn-toggle-structure" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors shrink-0" title="Minimizar / Expandir">
+                                <i data-lucide="chevron-up" id="structure-chevron" class="w-4 h-4 transition-transform duration-200"></i>
                             </button>
                         </div>
                     </div>
                     
                     <!-- Conteúdo Recolhível do Menu -->
-                    <div id="structure-panel-body" class="px-3 pb-2.5 pt-1 border-t border-canvas-300/70">
+                    <div id="structure-panel-body" class="px-3 pb-2.5 pt-1.5 border-t border-canvas-300/70">
                         <!-- Botões de Superfície -->
-                        <div class="flex flex-wrap gap-1" id="surface-selector-btns">
-                            <button type="button" onclick="selectSurface('floor')" data-surf="floor" class="surf-btn px-2.5 py-1 rounded-full text-[11px] bg-ink-900 text-white font-semibold cursor-pointer">
+                        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="surface-selector-btns">
+                            <button type="button" onclick="selectSurface('floor')" data-surf="floor" class="surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs bg-ink-900 text-white font-semibold cursor-pointer whitespace-nowrap">
                                 Piso / Planta
                             </button>
-                            <button type="button" onclick="selectSurface('back')" data-surf="back" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                            <button type="button" onclick="selectSurface('back')" data-surf="back" class="surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap">
                                 Fundo
                             </button>
-                            <button type="button" onclick="selectSurface('left')" data-surf="left" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                            <button type="button" onclick="selectSurface('left')" data-surf="left" class="surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap">
                                 Esq.
                             </button>
-                            <button type="button" onclick="selectSurface('right')" data-surf="right" class="surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer">
+                            <button type="button" onclick="selectSurface('right')" data-surf="right" class="surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap">
                                 Dir.
                             </button>
-                            <button type="button" onclick="toggleCeiling()" id="btn-ceiling" class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer" title="Mostrar/Ocultar Teto">
+                            <button type="button" onclick="toggleCeiling()" id="btn-ceiling" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap" title="Mostrar/Ocultar Teto">
                                 Teto: Off
                             </button>
                         </div>
 
                         <!-- Seletor de Textura e Cor Livre para a Superfície Ativa -->
-                        <div class="mt-2 pt-2 border-t border-canvas-300/70 flex items-center gap-1.5 overflow-x-auto pb-0.5" id="texture-swatches">
+                        <div class="mt-2 pt-2 border-t border-canvas-300/70 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="texture-swatches">
                             <!-- Preenchido via JS -->
                         </div>
                     </div>
                 </div>
 
                 <!-- Controles Mobile de Câmera -->
-                <div class="flex lg:hidden items-center gap-1 editorial-panel p-1 rounded-full w-fit shadow-sm">
-                    <button type="button" onclick="setCameraPreset('perspective')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink-900 text-white">3D</button>
-                    <button type="button" onclick="setCameraPreset('top')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Planta</button>
-                    <button type="button" onclick="setCameraPreset('front')" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Frente</button>
-                    <button type="button" onclick="toggleBookshelfContext()" class="px-2.5 py-1 rounded-full text-[11px] font-medium text-ink-600">Estante</button>
+                <div class="flex lg:hidden items-center gap-1 editorial-panel p-1 rounded-full w-fit max-w-full overflow-x-auto no-scrollbar shadow-sm">
+                    <button type="button" onclick="setCameraPreset('perspective')" id="mcam-perspective" class="mcam-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white whitespace-nowrap">3D</button>
+                    <button type="button" onclick="setCameraPreset('top')" id="mcam-top" class="mcam-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium text-ink-600 whitespace-nowrap">Planta</button>
+                    <button type="button" onclick="setCameraPreset('front')" id="mcam-front" class="mcam-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium text-ink-600 whitespace-nowrap">Frente</button>
+                    <button type="button" onclick="toggleBookshelfContext()" id="mbtn-bookshelf" class="shrink-0 px-3 py-1 rounded-full text-xs font-medium text-ink-600 whitespace-nowrap">Estante</button>
                 </div>
             </div>
 
             <!-- Barra Flutuante Inferior: Ferramentas do Objeto Selecionado na Cena 3D -->
-            <div id="object-gizmo-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 editorial-panel rounded-full px-3.5 py-2 shadow-lg flex items-center gap-1.5 sm:gap-2.5 max-w-[95vw]">
-                <div class="pr-2.5 border-r border-canvas-300 hidden sm:block">
-                    <span class="text-[9px] text-ink-500 uppercase tracking-wider font-bold block leading-none">Selecionado</span>
+            <div id="object-gizmo-bar" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 editorial-panel rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-2 shadow-lg flex items-center gap-1.5 sm:gap-2 max-w-[96vw] overflow-x-auto no-scrollbar">
+                <div class="pr-2 border-r border-canvas-300 hidden sm:block shrink-0">
+                    <span class="text-[10px] text-ink-500 uppercase tracking-wider font-bold block leading-none">Selecionado</span>
                     <span id="selected-obj-name" class="text-xs font-bold text-ink-900 truncate max-w-[120px] block mt-0.5">Estante Alta</span>
                 </div>
 
                 <!-- Rotação -->
-                <button type="button" onclick="transformSelected('rotate', -Math.PI/4)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Girar -45°">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('rotate', -Math.PI/4)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Girar -45°">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="transformSelected('rotate', Math.PI/4)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Girar +45°">
-                    <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('rotate', Math.PI/4)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Girar +45°">
+                    <i data-lucide="rotate-cw" class="w-4 h-4"></i>
                 </button>
 
                 <!-- Altura (Subir / Descer na parede) -->
-                <button type="button" onclick="transformSelected('y', 0.25)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Subir Altura (Parede)">
-                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('y', 0.25)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Subir Altura (Parede)">
+                    <i data-lucide="arrow-up" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="transformSelected('y', -0.25)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Descer Altura">
-                    <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('y', -0.25)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Descer Altura">
+                    <i data-lucide="arrow-down" class="w-4 h-4"></i>
                 </button>
 
                 <!-- Escala -->
-                <button type="button" onclick="transformSelected('scale', 0.1)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Aumentar Tamanho">
-                    <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('scale', 0.1)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Aumentar Tamanho">
+                    <i data-lucide="zoom-in" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="transformSelected('scale', -0.1)" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Diminuir Tamanho">
-                    <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="transformSelected('scale', -0.1)" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Diminuir Tamanho">
+                    <i data-lucide="zoom-out" class="w-4 h-4"></i>
                 </button>
 
-                <div class="w-[1px] h-5 bg-canvas-300"></div>
+                <div class="w-[1px] h-5 bg-canvas-300 shrink-0"></div>
 
                 <!-- Duplicar & Guardar -->
-                <button type="button" onclick="duplicateSelected()" class="w-7 h-7 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Duplicar Item">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="duplicateSelected()" class="w-8 h-8 rounded-full bg-canvas-200 hover:bg-ink-900 text-ink-900 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Duplicar Item">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="removeSelectedFromScene()" class="w-7 h-7 rounded-full bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 flex items-center justify-center transition-colors cursor-pointer" title="Guardar no Inventário">
-                    <i data-lucide="archive-restore" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="removeSelectedFromScene()" class="w-8 h-8 rounded-full bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Guardar no Inventário">
+                    <i data-lucide="archive-restore" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="deselectObject()" class="w-7 h-7 rounded-full bg-white text-ink-500 hover:text-ink-900 border border-canvas-300 flex items-center justify-center transition-colors cursor-pointer" title="Fechar Seleção">
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="deselectObject()" class="w-8 h-8 rounded-full bg-white text-ink-500 hover:text-ink-900 border border-canvas-300 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Fechar Seleção">
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
             <!-- Dica Discreta no Canto Inferior Direito -->
-            <div class="hidden sm:flex absolute bottom-3 right-3 z-10 text-[11px] font-medium text-ink-500 bg-white/85 backdrop-blur-xs px-3 py-1.5 rounded-full border border-canvas-300 items-center gap-2 pointer-events-none">
+            <div class="hidden lg:flex absolute bottom-3 right-3 z-10 text-[11px] font-medium text-ink-500 bg-white/85 backdrop-blur-xs px-3 py-1.5 rounded-full border border-canvas-300 items-center gap-2 pointer-events-none">
                 <span>Arraste item para mover • Arraste fundo para girar 3D • Scroll: Zoom</span>
             </div>
         </div>
 
         <!-- PAINEL LATERAL: LOJA & INVENTÁRIO POR ESTILOS -->
-        <aside class="w-full lg:w-[410px] xl:w-[440px] flex-1 lg:flex-none lg:h-full border-t lg:border-t-0 lg:border-l border-canvas-300 bg-canvas-100 flex flex-col overflow-hidden z-20">
+        <aside class="w-full lg:w-[410px] xl:w-[440px] flex-1 lg:flex-none lg:h-full border-t lg:border-t-0 lg:border-l border-canvas-300 bg-canvas-100 flex flex-col overflow-hidden z-20 min-h-0">
             
             <!-- Cabeçalho da Loja + Filtro -->
             <div class="p-3 border-b border-canvas-300 bg-canvas-100 space-y-2.5 shrink-0">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1 bg-canvas-200 p-1 rounded-full border border-canvas-300">
-                        <button type="button" onclick="setCatalogTab('shop')" id="tab-shop" class="px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer">
+                    <div class="flex items-center gap-1 bg-canvas-200 p-1 rounded-full border border-canvas-300 shrink-0">
+                        <button type="button" onclick="setCatalogTab('shop')" id="tab-shop" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer whitespace-nowrap">
                             Catálogo Loja
                         </button>
-                        <button type="button" onclick="setCatalogTab('inventory')" id="tab-inventory" class="px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer">
-                            Meus Itens <span id="inv-count" class="px-1.5 py-0.2 rounded-full bg-white text-ink-900 border border-canvas-300 text-[10px] font-bold">0</span>
+                        <button type="button" onclick="setCatalogTab('inventory')" id="tab-inventory" class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+                            Meus Itens <span id="inv-count" class="px-1.5 py-0.5 rounded-full bg-white text-ink-900 border border-canvas-300 text-[11px] font-bold tabular-nums">0</span>
                         </button>
                     </div>
 
                     <!-- Filtro de Complexidade -->
-                    <select id="detail-filter" onchange="renderCatalog()" class="bg-white border border-canvas-300 rounded-full px-3 py-1.5 text-xs font-medium text-ink-900 outline-none focus:border-ink-900 cursor-pointer">
+                    <select id="detail-filter" onchange="renderCatalog()" class="bg-white border border-canvas-300 rounded-full px-3 py-1.5 text-xs font-medium text-ink-900 outline-none focus:border-ink-900 cursor-pointer shrink-0">
                         <option value="all">Todos os Níveis</option>
                         <option value="Simples">Simples</option>
                         <option value="Detalhado">Detalhado</option>
@@ -295,35 +318,69 @@
                 </div>
 
                 <!-- Abas de Estilos (Estilo pílula idêntico aos filtros da biblioteca) -->
-                <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="style-category-tabs">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="style-category-tabs">
                     <!-- Gerado via JS -->
                 </div>
             </div>
 
             <!-- Grid de Cards Completos (<div class="item-card">) -->
-            <div id="catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-2 gap-2.5 content-start">
+            <div id="catalog-grid" class="flex-1 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start">
                 <!-- Preenchido via JS -->
             </div>
 
         </aside>
     </main>
 
-    <!-- Notificação Flutuante (Toast) -->
-    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-20 opacity-0 pointer-events-none z-50 bg-ink-900 text-white px-4 py-2 rounded-full shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-        <span id="toast-msg">Ação concluída!</span>
+    <div id="booknook-image-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="booknook-image-title">
+        <div class="w-full max-w-3xl overflow-hidden rounded-3xl border border-canvas-300 bg-canvas-100 shadow-2xl">
+            <div class="flex items-center justify-between gap-4 border-b border-canvas-300 px-5 py-4">
+                <div>
+                    <h2 id="booknook-image-title" class="text-lg font-bold text-ink-900">Pré-visualizar imagem</h2>
+                    <p class="mt-1 text-xs text-ink-500">Confira a imagem antes de baixar ou compartilhar.</p>
+                </div>
+                <button type="button" id="close-booknook-image-modal" class="flex h-9 w-9 items-center justify-center rounded-full border border-canvas-300 bg-white text-ink-700 hover:bg-canvas-200" aria-label="Fechar pré-visualização">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <div class="max-h-[65vh] overflow-auto bg-[#e8e5de] p-3 sm:p-5">
+                <img id="booknook-image-preview" class="mx-auto block max-h-[58vh] max-w-full rounded-xl object-contain shadow-lg" alt="Pré-visualização do Book Nook">
+            </div>
+            <div class="grid grid-cols-1 gap-2 p-4 sm:grid-cols-3 sm:p-5">
+                <button type="button" id="download-booknook-image" class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-ink-800">
+                    <i data-lucide="download" class="h-4 w-4"></i> Baixar imagem
+                </button>
+                <button type="button" id="share-booknook-chat" class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-canvas-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-canvas-200">
+                    <i data-lucide="message-circle" class="h-4 w-4"></i> Compartilhar no chat
+                </button>
+                <button type="button" id="share-booknook-feed" class="flex min-h-11 items-center justify-center gap-2 rounded-full border border-canvas-300 bg-white px-4 py-2.5 text-sm font-bold text-ink-900 hover:bg-canvas-200">
+                    <i data-lucide="send" class="h-4 w-4"></i> Compartilhar no feed
+                </button>
+            </div>
+        </div>
     </div>
 
-    <!-- SCRIPT PRINCIPAL: MOTOR 3D + CATÁLOGO + CONSTRUTOR -->
+    <!-- Notificação Flutuante (Toast) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-20 opacity-0 pointer-events-none z-50 bg-ink-900 text-white px-4 py-2 rounded-full shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 max-w-[92vw]">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 shrink-0"></i>
+        <span id="toast-msg" class="truncate">Ação concluída!</span>
+    </div>
+
+    <!-- SCRIPT PRINCIPAL: MOTOR 3D + CATÁLOGO + CONSTRUTOR + PONTUAÇÃO DOS JOGOS -->
     <script>
         // Inicializar ícones
         lucide.createIcons();
 
         // =========================================================================
-        // 1. ESTADO GLOBAL DO CONSTRUTOR E ECONOMIA DA BIBLIOTECA
+        // 1. ESTADO GLOBAL DO CONSTRUTOR, PONTUAÇÃO DOS JOGOS E MOEDAS
         // =========================================================================
+        const POINTS_TO_COINS_RATE = 1; // 1 ponto de jogo = 1 moeda do Book Nook
+        let bookNookImageDataUrl = null;
+        const BOOKNOOK_IMAGE_SHARE_KEY = 'pendingBookNookImageShare';
+
         const state = {
-            coins: 1500,
+            gameScore: 0,
+            spentCoins: 0,
+            coins: 0,
             inventory: {},
             placedObjects: [],
             selectedSurface: 'floor',
@@ -341,6 +398,146 @@
             catalogTab: 'shop',
         };
 
+        function recalculateCoinsFromGameScore() {
+            const totalConverted = Math.max(0, Math.floor((Number(state.gameScore) || 0) * POINTS_TO_COINS_RATE));
+            const spent = Math.max(0, Math.floor(Number(state.spentCoins) || 0));
+            state.coins = Math.max(0, totalConverted - spent);
+        }
+
+        function getActiveUserId() {
+            return sessionStorage.getItem('currentUserId') || localStorage.getItem('currentUserId') || null;
+        }
+
+        async function fetchRawGameScore() {
+            let detectedScore = null;
+
+            if (typeof loadUserProgressSummary === 'function') {
+                try {
+                    const summary = await loadUserProgressSummary();
+                    if (summary && typeof summary.totalScore === 'number') {
+                        detectedScore = summary.totalScore;
+                    }
+                } catch (_) {}
+            }
+
+            if (detectedScore === null && typeof loadUserProgressFallback === 'function') {
+                try {
+                    const fallback = await loadUserProgressFallback();
+                    if (fallback && typeof fallback.totalScore === 'number') {
+                        detectedScore = fallback.totalScore;
+                    }
+                } catch (_) {}
+            }
+
+            const userId = getActiveUserId();
+            if (userId && window.POEFO_FIREBASE_CONFIG?.apiKey && typeof firebase !== 'undefined') {
+                try {
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+                    }
+                    const snap = await firebase.database().ref(`usuarios/${userId}`).once('value');
+                    const profile = snap.val() || {};
+                    const possibleFields = [
+                        profile.pontuacao,
+                        profile.pontos,
+                        profile.score,
+                        profile.totalScore,
+                        profile.gameScore,
+                        profile.xp
+                    ].map(v => Number(v)).filter(v => Number.isFinite(v) && v >= 0);
+
+                    if (possibleFields.length > 0) {
+                        const dbScore = Math.max(...possibleFields);
+                        detectedScore = detectedScore === null ? dbScore : Math.max(detectedScore, dbScore);
+                    }
+                    const spentCoins = Number(profile.bookNookCoinsSpent);
+                    if (Number.isFinite(spentCoins) && spentCoins >= 0) {
+                        state.spentCoins = Math.max(state.spentCoins, Math.floor(spentCoins));
+                    }
+                } catch (_) {}
+            }
+
+            if (detectedScore === null) {
+                const candidateKeys = [
+                    'poefoTotalScore',
+                    'poefoGameScore',
+                    'totalScore',
+                    'gameScore',
+                    'userScore',
+                    'pontuacaoJogos',
+                    'pontuacao'
+                ];
+                const foundNumbers = [];
+                candidateKeys.forEach((k) => {
+                    const v1 = sessionStorage.getItem(k);
+                    const v2 = localStorage.getItem(k);
+                    [v1, v2].forEach((raw) => {
+                        if (raw !== null && raw !== '') {
+                            const num = Number(raw);
+                            if (Number.isFinite(num) && num >= 0) foundNumbers.push(num);
+                        }
+                    });
+                });
+
+                // Também lê possíveis objetos JSON de progresso/scores salvos no storage
+                ['poefo_progress_summary', 'poefoProgress', 'gameProgress', 'userProgress'].forEach((objKey) => {
+                    const rawObj = sessionStorage.getItem(objKey) || localStorage.getItem(objKey);
+                    if (!rawObj) return;
+                    try {
+                        const parsed = JSON.parse(rawObj);
+                        if (parsed && typeof parsed === 'object') {
+                            ['totalScore', 'score', 'points', 'pontuacao', 'xp'].forEach((prop) => {
+                                const val = Number(parsed[prop]);
+                                if (Number.isFinite(val) && val >= 0) foundNumbers.push(val);
+                            });
+                        }
+                    } catch (_) {}
+                });
+
+                detectedScore = foundNumbers.length > 0 ? Math.max(...foundNumbers) : 0;
+            }
+
+            return Math.max(0, Math.floor(Number(detectedScore) || 0));
+        }
+
+        async function persistScoreDiscount(amountSpent) {
+            const spend = Math.max(0, Math.floor(Number(amountSpent) || 0));
+            if (spend <= 0) return;
+
+            state.spentCoins = Math.max(0, Math.floor((Number(state.spentCoins) || 0) + spend));
+            recalculateCoinsFromGameScore();
+
+            // Persiste o gasto sem alterar a pontuação histórica dos jogos.
+            const userId = getActiveUserId();
+            if (userId && window.POEFO_FIREBASE_CONFIG?.apiKey && typeof firebase !== 'undefined') {
+                try {
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+                    }
+                    const spentRef = firebase.database().ref(`usuarios/${userId}/bookNookCoinsSpent`);
+                    const result = await spentRef.transaction(current => (Number(current) || 0) + spend);
+                    const persistedSpent = Number(result.snapshot.val());
+                    if (Number.isFinite(persistedSpent) && persistedSpent >= 0) {
+                        state.spentCoins = Math.max(state.spentCoins, Math.floor(persistedSpent));
+                    }
+                } catch (err) {
+                    console.warn('Não foi possível sincronizar o saldo gasto do Book Nook:', err);
+                }
+            }
+            recalculateCoinsFromGameScore();
+        }
+
+        async function syncCoinsFromGames(notify = false) {
+            const latestGameScore = await fetchRawGameScore();
+            state.gameScore = latestGameScore;
+            recalculateCoinsFromGameScore();
+            updateCoinsUI();
+            renderCatalog();
+            if (notify) {
+                showToast(`Pontuação dos jogos: ${state.gameScore.toLocaleString('pt-BR')} pts • Saldo: ${state.coins.toLocaleString('pt-BR')} moedas`);
+            }
+        }
+
         // =========================================================================
         // 2. TEXTURAS PROCEDURAIS (CANVAS 2D) PARA PAREDES, PISOS E OBJETOS
         // =========================================================================
@@ -355,16 +552,13 @@
             canvas.height = 256;
             const ctx = canvas.getContext('2d');
 
-            // Cor base
             ctx.fillStyle = tintHex;
             ctx.fillRect(0, 0, 256, 256);
 
             if (type === 'wood_oak' || type === 'wood_dark' || type === 'wood_rustic') {
-                // Tábuas de madeira
                 ctx.fillStyle = 'rgba(0,0,0,0.18)';
                 for (let y = 0; y < 256; y += 32) {
                     ctx.fillRect(0, y, 256, 2);
-                    // Veios da madeira
                     ctx.strokeStyle = 'rgba(255,255,255,0.05)';
                     ctx.beginPath();
                     ctx.moveTo(0, y + 14);
@@ -375,7 +569,6 @@
                     ctx.fillRect(x, 0, 2, 256);
                 }
             } else if (type === 'brick') {
-                // Tijolos aparentes
                 const brickH = 24;
                 const brickW = 52;
                 for (let row = 0; row < 256 / brickH; row++) {
@@ -392,7 +585,6 @@
                     }
                 }
             } else if (type === 'stone') {
-                // Pedra medieval irregular
                 ctx.strokeStyle = 'rgba(0,0,0,0.35)';
                 ctx.lineWidth = 3;
                 for (let y = 0; y < 256; y += 42) {
@@ -404,7 +596,6 @@
                     }
                 }
             } else if (type === 'wallpaper_vintage') {
-                // Papel de parede listrado floral vintage
                 ctx.fillStyle = 'rgba(255, 235, 190, 0.08)';
                 for (let x = 0; x < 256; x += 24) {
                     ctx.fillRect(x, 0, 8, 256);
@@ -418,7 +609,6 @@
                     }
                 }
             } else if (type === 'marble') {
-                // Mármore claro com veios suaves
                 ctx.strokeStyle = 'rgba(120, 120, 130, 0.18)';
                 ctx.lineWidth = 2;
                 for (let i = 0; i < 6; i++) {
@@ -428,13 +618,11 @@
                     ctx.stroke();
                 }
             } else if (type === 'grass') {
-                // Jardim / Musgo
                 for (let i = 0; i < 900; i++) {
                     ctx.fillStyle = i % 2 === 0 ? 'rgba(163, 230, 53, 0.16)' : 'rgba(6, 78, 59, 0.25)';
                     ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 5);
                 }
             } else if (type === 'cyberpunk') {
-                // Painéis metálicos neon
                 ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
                 ctx.lineWidth = 2;
                 ctx.strokeRect(8, 8, 240, 240);
@@ -476,7 +664,6 @@
         ];
 
         const catalogItems = [
-            // --- BÁSICO & ARQUITETURA ---
             {
                 id: 'tapete_simples',
                 name: 'Tapete Persa Redondo',
@@ -561,8 +748,6 @@
                     return g;
                 }
             },
-
-            // --- BIBLIOTECA & ESTUDO ---
             {
                 id: 'pilha_livros',
                 name: 'Pilha de Livros Antigos',
@@ -654,7 +839,6 @@
                     pedL.position.set(-0.58, 0.45, 0);
                     const pedR = pedL.clone();
                     pedR.position.x = 0.58;
-                    // Folha de carta sobre a mesa
                     const paper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.01, 0.42), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
                     paper.position.set(0, 1.005, 0.05);
                     paper.rotation.y = 0.15;
@@ -720,8 +904,6 @@
                     return g;
                 }
             },
-
-            // --- FANTASIA & MAGIA ---
             {
                 id: 'caldeirao_magico',
                 name: 'Caldeirão Borbulhante',
@@ -833,8 +1015,6 @@
                     return g;
                 }
             },
-
-            // --- CAFÉ & ACONCHEGO ---
             {
                 id: 'lareira_acesa',
                 name: 'Lareira de Tijolos Acesa',
@@ -930,8 +1110,6 @@
                     return g;
                 }
             },
-
-            // --- JARDIM & NATUREZA ---
             {
                 id: 'cerejeira_flor',
                 name: 'Árvore Cerejeira em Flor',
@@ -1014,8 +1192,6 @@
                     return g;
                 }
             },
-
-            // --- ILUMINAÇÃO & DETALHES FINOS ---
             {
                 id: 'varal_leds',
                 name: 'Varal de Micro-LEDs Quentes',
@@ -1074,15 +1250,13 @@
         // =========================================================================
         let scene, camera, renderer, raycaster, mouse;
         let roomGroup, shelfBooksGroup, ceilingMesh;
-        const wallMeshes = {}; // floor, back, left, right
+        const wallMeshes = {};
         let ambientLight, dirLight;
 
-        // Dimensões internas da caixa do Book Nook (unidades 3D)
-        const NOOK_W = 3.2;  // Largura (abertura frontal)
-        const NOOK_H = 4.4;  // Altura
-        const NOOK_D = 4.0;  // Profundidade
+        const NOOK_W = 3.2;
+        const NOOK_H = 4.4;
+        const NOOK_D = 4.0;
 
-        // Controle Orbital Manual Suave + Arraste de Objetos
         const orbit = {
             theta: 0.38,
             phi: 1.18,
@@ -1106,7 +1280,6 @@
             camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
             updateCameraPosition();
 
-            // preserveDrawingBuffer: true é obrigatório para capturar a foto PNG do WebGL
             renderer = new THREE.WebGLRenderer({
                 antialias: true,
                 preserveDrawingBuffer: true,
@@ -1118,7 +1291,6 @@
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             container.appendChild(renderer.domElement);
 
-            // Iluminação Base da Cena
             ambientLight = new THREE.AmbientLight(0xfffaf0, 0.72);
             scene.add(ambientLight);
 
@@ -1129,15 +1301,12 @@
             dirLight.shadow.mapSize.height = 1024;
             scene.add(dirLight);
 
-            // Construir a Caixa Vazia do Book Nook
             buildEmptyBookNookRoom();
 
-            // Helper de Seleção em Carvão Escuro para alto contraste no fundo claro
             selectionBoxHelper = new THREE.BoxHelper(new THREE.Mesh(), 0x141413);
             selectionBoxHelper.visible = false;
             scene.add(selectionBoxHelper);
 
-            // Raycaster & Eventos
             raycaster = new THREE.Raycaster();
             mouse = new THREE.Vector2();
 
@@ -1244,7 +1413,6 @@
                 orbit.isDraggingObj = false;
             }
 
-            // Mouse Desktop
             container.addEventListener('mousedown', (e) => {
                 if (e.button !== 0) return;
                 handlePointerDown(e.clientX, e.clientY);
@@ -1263,7 +1431,6 @@
                 updateCameraPosition();
             }, { passive: false });
 
-            // Touch Mobile (Bloqueia totalmente o scroll/bounce da página ao interagir no 3D)
             container.addEventListener('touchstart', (e) => {
                 e.preventDefault();
                 if (e.touches.length === 1) {
@@ -1321,7 +1488,6 @@
 
             const wallThickness = 0.14;
 
-            // Piso / Planta Baixa
             const floorGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, wallThickness, NOOK_D + wallThickness);
             const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
             const floorMesh = new THREE.Mesh(floorGeo, floorMat);
@@ -1331,7 +1497,6 @@
             wallMeshes.floor = floorMesh;
             roomGroup.add(floorMesh);
 
-            // Parede do Fundo
             const backGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, NOOK_H, wallThickness);
             const backMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
             const backMesh = new THREE.Mesh(backGeo, backMat);
@@ -1342,7 +1507,6 @@
             wallMeshes.back = backMesh;
             roomGroup.add(backMesh);
 
-            // Parede Esquerda
             const sideGeo = new THREE.BoxGeometry(wallThickness, NOOK_H, NOOK_D);
             const leftMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
             const leftMesh = new THREE.Mesh(sideGeo, leftMat);
@@ -1353,7 +1517,6 @@
             wallMeshes.left = leftMesh;
             roomGroup.add(leftMesh);
 
-            // Parede Direita
             const rightMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
             const rightMesh = new THREE.Mesh(sideGeo, rightMat);
             rightMesh.position.set(NOOK_W / 2 + wallThickness / 2, NOOK_H / 2, 0);
@@ -1363,7 +1526,6 @@
             wallMeshes.right = rightMesh;
             roomGroup.add(rightMesh);
 
-            // Teto Removível
             const ceilGeo = new THREE.BoxGeometry(NOOK_W + wallThickness * 2, wallThickness, NOOK_D + wallThickness);
             const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.7 });
             ceilingMesh = new THREE.Mesh(ceilGeo, ceilMat);
@@ -1371,17 +1533,14 @@
             ceilingMesh.visible = state.ceilingVisible;
             roomGroup.add(ceilingMesh);
 
-            // Grade discreta de Planta Baixa no Piso
             const gridHelper = new THREE.GridHelper(Math.min(NOOK_W, NOOK_D) - 0.1, 8, 0x141414, 0x141414);
             gridHelper.position.y = 0.005;
             gridHelper.material.opacity = 0.12;
             gridHelper.material.transparent = true;
             roomGroup.add(gridHelper);
 
-            // Livros Laterais (Modo "Na Estante")
             buildBookshelfContext();
 
-            // Aplicar texturas iniciais
             Object.keys(wallMeshes).forEach(k => updateSurfaceAppearance(k));
         }
 
@@ -1454,6 +1613,13 @@
                     ? 'cam-btn px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
                     : 'cam-btn px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
             });
+
+            document.querySelectorAll('.mcam-btn').forEach(btn => {
+                const isActive = btn.id === `mcam-${preset}`;
+                btn.className = isActive
+                    ? 'mcam-btn shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white whitespace-nowrap'
+                    : 'mcam-btn shrink-0 px-3 py-1 rounded-full text-xs font-medium text-ink-600 whitespace-nowrap';
+            });
         }
 
         function toggleBookshelfContext() {
@@ -1466,6 +1632,14 @@
                     ? 'px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white flex items-center gap-1.5 transition-colors cursor-pointer'
                     : 'px-3 py-1 rounded-full text-xs font-medium text-ink-600 hover:text-ink-900 flex items-center gap-1.5 transition-colors cursor-pointer';
             }
+
+            const mbtn = document.getElementById('mbtn-bookshelf');
+            if (mbtn) {
+                mbtn.className = state.bookshelfVisible
+                    ? 'shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-ink-900 text-white whitespace-nowrap'
+                    : 'shrink-0 px-3 py-1 rounded-full text-xs font-medium text-ink-600 whitespace-nowrap';
+            }
+
             showToast(state.bookshelfVisible ? 'Encaixado entre livros da estante!' : 'Visão isolada do Book Nook');
         }
 
@@ -1496,8 +1670,8 @@
             document.querySelectorAll('.surf-btn').forEach(btn => {
                 const active = btn.dataset.surf === surfaceKey;
                 btn.className = active
-                    ? 'surf-btn px-2.5 py-1 rounded-full text-[11px] bg-ink-900 text-white font-semibold cursor-pointer'
-                    : 'surf-btn px-2.5 py-1 rounded-full text-[11px] font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer';
+                    ? 'surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs bg-ink-900 text-white font-semibold cursor-pointer whitespace-nowrap'
+                    : 'surf-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-canvas-200 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap';
             });
 
             renderTextureSwatches();
@@ -1511,8 +1685,8 @@
             if (btn) {
                 btn.textContent = `Teto: ${state.ceilingVisible ? 'On' : 'Off'}`;
                 btn.className = state.ceilingVisible
-                    ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink-900 text-white cursor-pointer'
-                    : 'px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer';
+                    ? 'shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-ink-900 text-white cursor-pointer whitespace-nowrap'
+                    : 'shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-canvas-300 text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap';
             }
         }
 
@@ -1538,18 +1712,18 @@
                 const isSelected = currentCfg.texture === p.id && currentCfg.color.toLowerCase() === p.color.toLowerCase();
                 return `
                     <button type="button" onclick="applySurfacePreset('${p.id}', '${p.color}')"
-                        class="shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] border transition-all cursor-pointer ${
+                        class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border transition-all cursor-pointer whitespace-nowrap ${
                             isSelected ? 'border-ink-900 bg-canvas-200 font-bold text-ink-900' : 'border-canvas-300 bg-white text-ink-600 hover:text-ink-900'
                         }" title="${p.label}">
-                        <span class="w-3 h-3 rounded-full border border-black/20" style="background-color: ${p.color}"></span>
+                        <span class="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0" style="background-color: ${p.color}"></span>
                         <span>${p.label}</span>
                     </button>
                 `;
             }).join('');
 
             const colorPickerHtml = `
-                <label class="shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-[11px] border border-canvas-300 bg-white text-ink-600 hover:text-ink-900 cursor-pointer" title="Cor Personalizada">
-                    <input type="color" value="${currentCfg.color}" oninput="applySurfaceCustomColor(this.value)" class="w-3.5 h-3.5 border-0 p-0 bg-transparent cursor-pointer">
+                <label class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-canvas-300 bg-white text-ink-600 hover:text-ink-900 cursor-pointer whitespace-nowrap" title="Cor Personalizada">
+                    <input type="color" value="${currentCfg.color}" oninput="applySurfaceCustomColor(this.value)" class="w-4 h-4 border-0 p-0 bg-transparent cursor-pointer">
                     <span>Cor</span>
                 </label>
             `;
@@ -1590,7 +1764,6 @@
                 dirLight.intensity = 0.42;
             }
 
-            // Atualiza também luzes pontuais dos itens iluminados na cena se existirem
             if (state.placedObjects) {
                 state.placedObjects.forEach(obj => {
                     obj.traverse(child => {
@@ -1609,18 +1782,15 @@
         // 6.5. EXPORTAÇÃO DE IMAGEM PNG PARA COMPARTILHAMENTO
         // =========================================================================
         function downloadBookNookImage() {
-            // Oculta temporariamente o box de seleção para a foto ficar limpa
             const wasHelperVisible = selectionBoxHelper.visible;
             selectionBoxHelper.visible = false;
-
-            // Renderiza o frame limpo
             renderer.render(scene, camera);
 
             try {
                 const webglDataUrl = renderer.domElement.toDataURL('image/png');
                 const img = new Image();
                 img.onload = () => {
-                    // Cria um canvas editorial com moldura e assinatura discreta
+                    try {
                     const pad = 28;
                     const footerH = 54;
                     const exportCanvas = document.createElement('canvas');
@@ -1628,19 +1798,15 @@
                     exportCanvas.height = img.height + pad + footerH;
                     const ctx = exportCanvas.getContext('2d');
 
-                    // Fundo Off-White Editorial (#F7F5F0)
                     ctx.fillStyle = '#F7F5F0';
                     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
 
-                    // Desenha o render 3D
                     ctx.drawImage(img, pad, pad);
 
-                    // Borda sutil ao redor do diorama (#DFDCD2)
                     ctx.strokeStyle = '#DFDCD2';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(pad, pad, img.width, img.height);
 
-                    // Rodapé Editorial
                     ctx.fillStyle = '#141414';
                     ctx.font = 'bold 18px "Plus Jakarta Sans", Inter, sans-serif';
                     ctx.fillText('Book Nook 3D', pad, img.height + pad + 34);
@@ -1651,22 +1817,78 @@
                     const textWidth = ctx.measureText(rightText).width;
                     ctx.fillText(rightText, exportCanvas.width - pad - textWidth, img.height + pad + 34);
 
-                    // Dispara o download automático
-                    const link = document.createElement('a');
-                    link.download = `meu-book-nook-${Date.now().toString().slice(-4)}.png`;
-                    link.href = exportCanvas.toDataURL('image/png');
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    showToast('Poefo Library diz: Foto do seu Book Nook baixada com sucesso!');
+                    bookNookImageDataUrl = exportCanvas.toDataURL('image/jpeg', 0.9);
+                    document.getElementById('booknook-image-preview').src = bookNookImageDataUrl;
+                    const modal = document.getElementById('booknook-image-modal');
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                    lucide.createIcons();
+                    document.getElementById('close-booknook-image-modal').focus();
+                    } catch (error) {
+                        console.error('Não foi possível preparar a pré-visualização do Book Nook:', error);
+                        showToast('Não foi possível preparar a imagem.');
+                    }
+                };
+                img.onerror = () => {
+                    showToast('Não foi possível preparar a pré-visualização do Book Nook.');
                 };
                 img.src = webglDataUrl;
-            } catch (err) {
+            } catch (error) {
+                console.error('Não foi possível capturar o Book Nook:', error);
                 showToast('Não foi possível exportar a imagem.');
             } finally {
                 selectionBoxHelper.visible = wasHelperVisible;
                 renderer.render(scene, camera);
+            }
+        }
+
+        function closeBookNookImagePreview() {
+            const modal = document.getElementById('booknook-image-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function downloadPreviewedBookNookImage() {
+            if (!bookNookImageDataUrl) return;
+            const link = document.createElement('a');
+            link.download = `meu-book-nook-${Date.now().toString().slice(-4)}.jpg`;
+            link.href = bookNookImageDataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Foto do seu Book Nook baixada com sucesso!');
+        }
+
+        function sharePreviewedBookNookImage(destination) {
+            if (!bookNookImageDataUrl) return;
+            const userId = getActiveUserId();
+            if (!userId) {
+                showToast('Entre na sua conta para compartilhar a imagem.');
+                return;
+            }
+
+            try {
+                if (destination === 'chat') {
+                    sessionStorage.setItem(BOOKNOOK_IMAGE_SHARE_KEY, JSON.stringify({
+                        dataUrl: bookNookImageDataUrl,
+                        fileName: `poefo-book-nook-${Date.now()}.jpg`,
+                        text: '🏡 Confira meu Book Nook!'
+                    }));
+                    window.location.href = '/chat';
+                    return;
+                }
+
+                if (destination === 'feed') {
+                    sessionStorage.setItem('pendingBookNookImagePost', JSON.stringify({
+                        dataUrl: bookNookImageDataUrl,
+                        fileName: `poefo-book-nook-${Date.now()}.jpg`,
+                        text: '🏡 Meu Book Nook na Poefo Library!'
+                    }));
+                    window.location.href = '/publicar';
+                }
+            } catch (error) {
+                console.error('Não foi possível preparar o compartilhamento do Book Nook:', error);
+                showToast('Não foi possível preparar a imagem para compartilhar.');
             }
         }
 
@@ -1678,7 +1900,6 @@
             if (!itemDef) return;
 
             const obj3D = itemDef.build3D();
-            // Posição inicial levemente variada no centro para não sobrepor exatamente
             const jitterX = (Math.random() - 0.5) * 0.8;
             const jitterZ = (Math.random() - 0.5) * 0.8;
             obj3D.position.set(jitterX, itemDef.defaultY || 0, jitterZ);
@@ -1728,21 +1949,25 @@
             selectionBoxHelper.update();
         }
 
-        function duplicateSelected() {
+        async function duplicateSelected() {
             if (!selectedObject) return;
             const itemId = selectedObject.userData.itemId;
             const itemDef = catalogItems.find(i => i.id === itemId);
             if (!itemDef) return;
 
             if (state.coins < itemDef.price) {
-                showToast('Moedas insuficientes para duplicar!');
+                showToast(`Pontos/moedas insuficientes (${itemDef.price} necessários).`);
                 return;
             }
-            state.coins -= itemDef.price;
+
+            await persistScoreDiscount(itemDef.price);
             state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
             updateCoinsUI();
             spawnItemInScene(itemId);
             renderCatalog();
+            if (await saveBookNookState(true)) {
+                showToast(`Duplicado! -${itemDef.price} pts descontados.`);
+            }
         }
 
         function removeSelectedFromScene() {
@@ -1754,29 +1979,28 @@
         }
 
         // =========================================================================
-        // 8. LOJA, MOEDAS DA BIBLIOTECA & RENDERIZAÇÃO DOS CARDS (<div class="item-card">)
+        // 8. LOJA, MOEDAS DOS JOGOS & RENDERIZAÇÃO DOS CARDS (<div class="item-card">)
         // =========================================================================
         function updateCoinsUI() {
+            recalculateCoinsFromGameScore();
             document.getElementById('coin-balance').textContent = state.coins.toLocaleString('pt-BR');
+            const hintEl = document.getElementById('game-score-hint');
+            if (hintEl) {
+                hintEl.textContent = `• Jogos: ${state.gameScore.toLocaleString('pt-BR')} pts`;
+            }
             const totalInv = Object.values(state.inventory).reduce((a, b) => a + b, 0);
             document.getElementById('inv-count').textContent = totalInv;
-        }
-
-        function earnReadingCoins() {
-            state.coins += 300;
-            updateCoinsUI();
-            showToast('+300 Moedas Literárias adicionadas!');
         }
 
         function setCatalogTab(tab) {
             state.catalogTab = tab;
             document.getElementById('tab-shop').className = tab === 'shop'
-                ? 'px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer'
-                : 'px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors cursor-pointer';
+                ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors cursor-pointer whitespace-nowrap'
+                : 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors cursor-pointer whitespace-nowrap';
 
             document.getElementById('tab-inventory').className = tab === 'inventory'
-                ? 'px-3.5 py-1 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors flex items-center gap-1.5 cursor-pointer'
-                : 'px-3.5 py-1 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer';
+                ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-ink-900 text-white transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap'
+                : 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-ink-600 hover:text-ink-900 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap';
 
             renderCatalog();
         }
@@ -1787,7 +2011,7 @@
                 const active = cat.id === state.activeCategory;
                 return `
                     <button type="button" onclick="selectCategory('${cat.id}')"
-                        class="shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                        class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                             active
                             ? 'bg-ink-900 text-white font-semibold'
                             : 'bg-white text-ink-600 hover:text-ink-900 border border-canvas-300'
@@ -1804,7 +2028,7 @@
             renderCatalog();
         }
 
-        function buyOrPlaceItem(itemId) {
+        async function buyOrPlaceItem(itemId) {
             const item = catalogItems.find(i => i.id === itemId);
             if (!item) return;
 
@@ -1816,15 +2040,16 @@
             }
 
             if (state.coins < item.price) {
-                showToast('Moedas insuficientes! Clique no + para ganhar moedas.');
+                showToast(`Pontos insuficientes nos jogos (${item.price} moedas necessárias).`);
                 return;
             }
 
-            state.coins -= item.price;
+            await persistScoreDiscount(item.price);
             state.inventory[itemId] = ownedQty + 1;
             updateCoinsUI();
             spawnItemInScene(itemId);
             renderCatalog();
+            await saveBookNookState(true);
         }
 
         function renderCatalog() {
@@ -1840,7 +2065,7 @@
 
             if (filtered.length === 0) {
                 grid.innerHTML = `
-                    <div class="col-span-2 py-12 text-center text-ink-500 space-y-2">
+                    <div class="col-span-full py-12 text-center text-ink-500 space-y-2">
                         <i data-lucide="package-open" class="w-8 h-8 mx-auto text-canvas-400"></i>
                         <p class="text-xs font-medium">Nenhum item encontrado nesta categoria.</p>
                     </div>
@@ -1851,6 +2076,7 @@
 
             grid.innerHTML = filtered.map(item => {
                 const owned = state.inventory[item.id] || 0;
+                const canAfford = state.coins >= item.price;
                 const catObj = categories.find(c => c.id === item.category);
                 const badgeColor = item.detail === 'Iluminado'
                     ? 'bg-amber-500/15 text-amber-700 border-amber-500/30'
@@ -1859,41 +2085,45 @@
                         : 'bg-canvas-200 text-ink-600 border-canvas-300';
 
                 return `
-                    <div class="item-card group bg-white border border-canvas-300 hover:border-ink-900 rounded-2xl p-2.5 flex flex-col justify-between transition-all shadow-2xs hover:shadow-md">
+                    <div class="item-card group bg-white border border-canvas-300 hover:border-ink-900 rounded-2xl p-3 flex flex-col justify-between transition-all shadow-2xs hover:shadow-md">
                         <div>
                             <!-- Topo: Nível de detalhe & Possuídos -->
-                            <div class="flex items-center justify-between gap-1 mb-1.5">
-                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${badgeColor}">
+                            <div class="flex items-center justify-between gap-1.5 mb-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badgeColor}">
                                     ${item.detail}
                                 </span>
-                                ${owned > 0 ? `<span class="text-[10px] font-bold text-ink-900 bg-canvas-200 px-1.5 py-0.5 rounded-full">×${owned}</span>` : ''}
+                                ${owned > 0 ? `<span class="text-[11px] font-bold text-ink-900 bg-canvas-200 px-2 py-0.5 rounded-full tabular-nums">×${owned}</span>` : ''}
                             </div>
 
                             <!-- Miniatura Ilustrada -->
-                            <div class="w-full h-20 rounded-xl bg-canvas-100 border border-canvas-200 p-2 flex items-center justify-center group-hover:scale-[1.03] transition-transform">
+                            <div class="w-full h-24 rounded-xl bg-canvas-100 border border-canvas-200 p-2.5 flex items-center justify-center group-hover:scale-[1.03] transition-transform">
                                 ${item.svg}
                             </div>
 
                             <!-- Nome & Estilo -->
-                            <h3 class="text-xs font-bold text-ink-900 mt-2 leading-snug line-clamp-1" title="${item.name}">
+                            <h3 class="text-sm font-bold text-ink-900 mt-2.5 leading-snug line-clamp-1" title="${item.name}">
                                 ${item.name}
                             </h3>
-                            <span class="text-[10px] font-medium text-ink-500 block">${catObj ? catObj.name : ''}</span>
+                            <span class="text-[11px] font-medium text-ink-500 block mt-0.5">${catObj ? catObj.name : ''}</span>
                         </div>
 
                         <!-- Rodapé do Card: Preço & Botão Comprar/Colocar -->
-                        <div class="mt-2.5 pt-2 border-t border-canvas-200 flex items-center justify-between gap-1.5">
-                            <span class="text-xs font-bold text-ink-900 flex items-center gap-1">
-                                <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-500"></i>
+                        <div class="mt-3 pt-2.5 border-t border-canvas-200 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-ink-900 flex items-center gap-1 tabular-nums">
+                                <i data-lucide="coins" class="w-3.5 h-3.5 text-amber-500 shrink-0"></i>
                                 ${item.price}
                             </span>
 
                             ${state.catalogTab === 'inventory' ? `
-                                <button type="button" onclick="spawnItemInScene('${item.id}')" class="px-3 py-1 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-semibold transition-colors cursor-pointer">
+                                <button type="button" onclick="spawnItemInScene('${item.id}')" class="px-3 py-1.5 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap">
                                     + Colocar
                                 </button>
                             ` : `
-                                <button type="button" onclick="buyOrPlaceItem('${item.id}')" class="px-3 py-1 rounded-full bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-semibold transition-all cursor-pointer">
+                                <button type="button" onclick="buyOrPlaceItem('${item.id}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                                    canAfford
+                                    ? 'bg-ink-900 hover:bg-ink-800 text-white'
+                                    : 'bg-canvas-200 text-ink-500 border border-canvas-300'
+                                }">
                                     Comprar
                                 </button>
                             `}
@@ -1908,12 +2138,17 @@
         // =========================================================================
         // 9. SALVAR / CARREGAR PROJETO (LOCALSTORAGE + JSON PRONTO PARA API)
         // =========================================================================
-        function saveBookNookState() {
-            const payload = {
-                coins: state.coins,
-                inventory: state.inventory,
+        async function saveBookNookState(silent = false) {
+            const userId = getActiveUserId();
+            const publicPayload = {
+                ownerName: sessionStorage.getItem('currentUserName')
+                    || localStorage.getItem('currentUserName')
+                    || 'Leitor da Biblioteca',
+                nookTitle: 'Meu Santuário Literário',
                 surfaces: state.surfaces,
                 ceilingVisible: state.ceilingVisible,
+                bookshelfVisible: state.bookshelfVisible,
+                lightingMode: state.lightingMode,
                 items: state.placedObjects.map(obj => ({
                     itemId: obj.userData.itemId,
                     position: { x: obj.position.x, y: obj.position.y, z: obj.position.z },
@@ -1921,12 +2156,40 @@
                     scale: obj.scale.x
                 }))
             };
+            const localPayload = {
+                ...publicPayload,
+                gameScore: state.gameScore,
+                spentCoins: state.spentCoins,
+                coins: state.coins,
+                inventory: state.inventory,
+            };
+
             try {
-                localStorage.setItem('biblioteca_booknook_3d_save', JSON.stringify(payload));
-                showToast('Book Nook 3D salvo com sucesso!');
-            } catch (e) {
-                showToast('Projeto exportado na memória!');
+                localStorage.setItem('biblioteca_booknook_3d_save', JSON.stringify(localPayload));
+            } catch (error) {
+                console.error('Não foi possível salvar o Book Nook neste dispositivo:', error);
+                showToast('Não foi possível salvar o Book Nook neste dispositivo.');
+                return false;
             }
+
+            if (!userId) {
+                showToast('Book Nook salvo neste dispositivo. Entre na conta para exibi-lo no perfil.');
+                return false;
+            }
+
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(window.POEFO_FIREBASE_CONFIG);
+                }
+                await firebase.database().ref(`usuarios/${userId}/bookNook`).set(publicPayload);
+            } catch (error) {
+                console.error('Não foi possível sincronizar o Book Nook com o perfil:', error);
+                showToast('Salvo neste dispositivo, mas não foi possível sincronizar com o perfil.');
+                return false;
+            }
+
+            if (!silent) showToast('Book Nook salvo e sincronizado com o perfil.');
+            return true;
         }
 
         function loadBookNookState() {
@@ -1934,11 +2197,24 @@
                 const raw = localStorage.getItem('biblioteca_booknook_3d_save');
                 if (!raw) return;
                 const data = JSON.parse(raw);
-                if (typeof data.coins === 'number') state.coins = data.coins;
+                if (typeof data.spentCoins === 'number') state.spentCoins = Math.max(0, data.spentCoins);
+                if (typeof data.gameScore === 'number') state.gameScore = Math.max(0, data.gameScore);
                 if (data.inventory) state.inventory = data.inventory;
                 if (data.surfaces) {
                     state.surfaces = data.surfaces;
                     Object.keys(wallMeshes).forEach(k => updateSurfaceAppearance(k));
+                }
+                if (typeof data.ceilingVisible === 'boolean') {
+                    state.ceilingVisible = data.ceilingVisible;
+                    if (ceilingMesh) ceilingMesh.visible = data.ceilingVisible;
+                }
+                if (typeof data.bookshelfVisible === 'boolean') {
+                    state.bookshelfVisible = data.bookshelfVisible;
+                    if (shelfBooksGroup) shelfBooksGroup.visible = data.bookshelfVisible;
+                }
+                if (data.lightingMode && ['day', 'sunset', 'night'].includes(data.lightingMode)) {
+                    state.lightingMode = data.lightingMode;
+                    applyLightingMode(false);
                 }
                 if (Array.isArray(data.items)) {
                     data.items.forEach(saved => {
@@ -1970,10 +2246,23 @@
         }
 
         // Inicialização Geral
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('close-booknook-image-modal').addEventListener('click', closeBookNookImagePreview);
+            document.getElementById('download-booknook-image').addEventListener('click', downloadPreviewedBookNookImage);
+            document.getElementById('share-booknook-chat').addEventListener('click', () => sharePreviewedBookNookImage('chat'));
+            document.getElementById('share-booknook-feed').addEventListener('click', () => sharePreviewedBookNookImage('feed'));
+            document.getElementById('booknook-image-modal').addEventListener('click', event => {
+                if (event.target.id === 'booknook-image-modal') closeBookNookImagePreview();
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !document.getElementById('booknook-image-modal').classList.contains('hidden')) {
+                    closeBookNookImagePreview();
+                }
+            });
+
             initThree();
             loadBookNookState();
-            updateCoinsUI();
+            await syncCoinsFromGames(false);
             renderTextureSwatches();
             renderCategoryTabs();
             renderCatalog();

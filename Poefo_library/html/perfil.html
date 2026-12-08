@@ -111,6 +111,7 @@
                 <div class="abas-esquerda">
                     <a href="#" class="aba-item ativo" data-tab="posts">Publicações</a>
                     <a href="#" class="aba-item" data-tab="estante">Estante</a>
+                    <a href="#" class="aba-item" data-tab="booknook">Book Nook</a>
                 </div>
                 <a href="..//html/estante.html" id="btn-edit-estante-tab" class="aba-edit-btn" style="display: none;" title="Editar estante" aria-label="Editar estante">
                     <i class="fas fa-pencil-alt" aria-hidden="true"></i>
@@ -148,6 +149,11 @@
                 <div class="bookshelf-wrapper" id="profile-bookshelf-wrapper">
                     <div class="shelf-loading">Carregando estante...</div>
                 </div>
+            </section>
+
+            <section class="profile-booknook-tab" id="profile-booknook-container" style="display: none;" aria-label="Book Nook">
+                <p class="profile-booknook-status" id="profile-booknook-status" role="status">Carregando Book Nook...</p>
+                <iframe class="profile-booknook-frame" id="profile-booknook-frame" title="Book Nook do perfil" loading="lazy" hidden></iframe>
             </section>
         </div>
     </div>
@@ -209,6 +215,7 @@
         sessionStorage.setItem('currentUserId', currentUserId);
     }
     let allUserPosts = [];
+    let profilePrivacySettings = {};
 
     // Estado da Estante no Perfil
     let allPlatformBooks = [];
@@ -244,6 +251,9 @@
     const gridPostsContainer = document.getElementById('grid-posts-container');
     const profileEstanteContainer = document.getElementById('profile-estante-container');
     const profileBookshelfWrapper = document.getElementById('profile-bookshelf-wrapper');
+    const profileBookNookContainer = document.getElementById('profile-booknook-container');
+    const profileBookNookStatus = document.getElementById('profile-booknook-status');
+    const profileBookNookFrame = document.getElementById('profile-booknook-frame');
     const navItems = document.querySelectorAll('.nav-abas-perfil .aba-item');
     const postsPlaceholder = document.getElementById('posts-placeholder');
     
@@ -317,6 +327,7 @@
                 return;
             }
 
+            profilePrivacySettings = userData.configuracoesPrivacidade || {};
             displayUsername.textContent = `@${userData.nome_usuario || 'username'}`;
             displayNomeCompleto.textContent = userData.nome_completo || 'Nome do Usuário';
             displayBio.textContent = userData.bio && userData.bio.trim() !== '' ? userData.bio : 'Localização não definida';
@@ -418,6 +429,24 @@
         const localKey = `poefo_estante_${targetId || 'guest'}`;
 
         try {
+            const isOwner = String(targetId) === String(currentUserId);
+            let targetPrivacySettings = profilePrivacySettings;
+            if (!isOwner && targetId) {
+                const privacySnapshot = await database.ref(`usuarios/${targetId}/configuracoesPrivacidade`).once('value');
+                targetPrivacySettings = privacySnapshot.val() || {};
+            }
+            if (!isOwner && targetPrivacySettings.estantePrivada === true) {
+                userShelfMap = {};
+                profileBookshelfWrapper.innerHTML = `
+                    <div class="empty-shelf-state">
+                        <h3>Estante privada</h3>
+                        <p>Este leitor optou por não exibir sua estante.</p>
+                    </div>
+                `;
+                shelfLoaded = true;
+                return;
+            }
+
             const [booksRes, shelfSnap] = await Promise.all([
                 fetch(LIVROS_API_URL),
                 targetId ? database.ref(`usuarios/${targetId}/minha_estante`).once('value') : Promise.resolve(null)
@@ -428,7 +457,13 @@
 
             const dbShelf = shelfSnap ? shelfSnap.val() : null;
             if (dbShelf) {
-                userShelfMap = dbShelf;
+                const cachedShelf = JSON.parse(localStorage.getItem(localKey) || '{}');
+                userShelfMap = { ...cachedShelf, ...dbShelf };
+                Object.entries(dbShelf).forEach(([bookId, entry]) => {
+                    if (entry && typeof entry === 'object' && !entry.bookData && cachedShelf[bookId]?.bookData) {
+                        userShelfMap[bookId] = { ...entry, bookData: cachedShelf[bookId].bookData };
+                    }
+                });
                 localStorage.setItem(localKey, JSON.stringify(userShelfMap));
             } else {
                 const cached = localStorage.getItem(localKey);
@@ -449,12 +484,22 @@
         }
     }
 
+    function getProfileShelfBooks() {
+        const catalogIds = new Set(allPlatformBooks.map(book => String(book.id)));
+        const savedOpenLibraryBooks = Object.values(userShelfMap)
+            .map(entry => entry && entry.bookData)
+            .filter(book => book && book.id && book.origem === 'openlibrary')
+            .filter(book => !catalogIds.has(String(book.id)));
+
+        return allPlatformBooks.concat(savedOpenLibraryBooks);
+    }
+
     function populateProfileShelfGenres() {
         const select = document.getElementById('profile-shelf-genre-filter');
         if (!select) return;
 
         select.innerHTML = `<option value="todos">Todos os gêneros</option>`;
-        const selectedBooks = allPlatformBooks.filter(b => Boolean(userShelfMap[String(b.id)]));
+        const selectedBooks = getProfileShelfBooks().filter(b => Boolean(userShelfMap[String(b.id)]));
         const genres = [...new Set(selectedBooks.map(b => b.genero).filter(Boolean))];
 
         genres.forEach(genre => {
@@ -474,7 +519,7 @@
     function renderProfileBookshelf(targetId = currentUserId) {
         const isOwner = String(targetId) === String(currentUserId);
 
-        let shelfBooks = allPlatformBooks
+        let shelfBooks = getProfileShelfBooks()
             .filter(book => Boolean(userShelfMap[String(book.id)]))
             .map(book => ({
                 ...book,
@@ -520,7 +565,8 @@
                                 <span class="book-status-tag tag-${book.shelfStatus}">
                                     ${SHELF_STATUS_LABELS[book.shelfStatus]}
                                 </span>
-                                <img src="${book.link_capa}" alt="${book.titulo}" loading="lazy">
+                                ${book.origem === 'openlibrary' ? '<span class="book-source-tag">Open Library</span>' : ''}
+                                <img src="${book.link_capa || '../images/Logo_Poefo.png'}" alt="${book.titulo}" loading="lazy">
                                 ${isOwner ? `
                                     <div class="quick-tag-switcher" onclick="event.stopPropagation()">
                                         <button type="button" class="quick-tag-btn" onclick="quickChangeProfileBookStatus('${book.id}', 'lido')">Lido</button>
@@ -567,6 +613,31 @@
     };
 
     // === ALTERNÂNCIA DE ABAS (PUBLICAÇÕES vs ESTANTE) ===
+    async function showProfileBookNook(targetId = currentUserId) {
+        profileBookNookStatus.hidden = false;
+        profileBookNookFrame.hidden = true;
+
+        try {
+            const isOwner = String(targetId) === String(currentUserId);
+            let targetPrivacySettings = profilePrivacySettings;
+            if (!isOwner && targetId) {
+                const privacySnapshot = await database.ref(`usuarios/${targetId}/configuracoesPrivacidade`).once('value');
+                targetPrivacySettings = privacySnapshot.val() || {};
+            }
+            if (!isOwner && targetPrivacySettings.bookNookPublico === false) {
+                profileBookNookStatus.textContent = 'Este leitor optou por manter seu Book Nook privado.';
+                return;
+            }
+
+            profileBookNookStatus.hidden = true;
+            profileBookNookFrame.hidden = false;
+            profileBookNookFrame.src = `/games/visualizador_book_nook.html?uid=${encodeURIComponent(targetId)}&embed=1`;
+        } catch (error) {
+            console.error('Não foi possível verificar a visibilidade do Book Nook:', error);
+            profileBookNookStatus.textContent = 'Não foi possível carregar as preferências de privacidade deste Book Nook.';
+        }
+    }
+
     async function handleTabSwitch(tabName) {
         navItems.forEach(item => {
             item.classList.remove('ativo');
@@ -578,18 +649,26 @@
         if (tabName === 'posts') {
             if (btnEditEstanteTab) btnEditEstanteTab.style.display = 'none';
             profileEstanteContainer.style.display = 'none';
+            profileBookNookContainer.style.display = 'none';
             gridPostsContainer.style.display = '';
             renderPosts(allUserPosts);
         } else if (tabName === 'estante') {
             if (btnEditEstanteTab) btnEditEstanteTab.style.display = 'inline-flex';
             gridPostsContainer.style.display = 'none';
             profileEstanteContainer.style.display = 'block';
+            profileBookNookContainer.style.display = 'none';
 
             if (!shelfLoaded) {
                 await loadUserShelfForProfile();
             } else {
                 renderProfileBookshelf();
             }
+        } else if (tabName === 'booknook') {
+            if (btnEditEstanteTab) btnEditEstanteTab.style.display = 'none';
+            gridPostsContainer.style.display = 'none';
+            profileEstanteContainer.style.display = 'none';
+            profileBookNookContainer.style.display = 'block';
+            await showProfileBookNook();
         }
     }
 

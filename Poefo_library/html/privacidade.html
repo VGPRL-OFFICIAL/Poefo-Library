@@ -26,6 +26,7 @@
         <p class="privacy-intro">
             Esta política explica quais dados são usados para oferecer os recursos da Poefo Library.
             Ao aceitar e concluir o login ou cadastro, a versão aceita e a data ficam registradas no seu perfil.
+            Consulte também os <a class="privacy-terms-link" href="/termos">Termos de Uso</a>.
         </p>
 
         <section>
@@ -41,6 +42,23 @@
                 Dados que você envia ou cria na aplicação, como publicações, mensagens, imagens e
                 progresso, são usados para disponibilizar os recursos correspondentes. Esses dados
                 podem ser armazenados nos serviços Firebase usados pela aplicação.
+            </p>
+        </section>
+        <section>
+            <h2>Visibilidade do perfil e do Book Nook</h2>
+            <p>
+                Publicações, estante e Book Nook podem ser exibidos em perfis públicos. Nas configurações,
+                você pode tornar a estante privada e desativar a exibição pública do Book Nook. Essas
+                preferências são salvas no perfil; a estante privada deixa de ser apresentada a outros
+                usuários nas páginas de perfil. O Book Nook exibido é a última versão que você salvou.
+                Por padrão, a estante e o Book Nook são públicos. As preferências podem ser alteradas a
+                qualquer momento.
+            </p>
+            <p>
+                Essas opções controlam a exibição nas páginas da aplicação; não removem cópias ou
+                capturas já obtidas nem substituem as regras de acesso dos serviços que armazenam os dados.
+                Se você compartilhar conteúdos ou links fora da Poefo Library, outras pessoas poderão
+                conservar cópias que já tenham recebido.
             </p>
         </section>
         <section>
@@ -68,6 +86,14 @@
                 As permissões concedidas também podem ser alteradas nas configurações do navegador.
             </p>
         </section>
+        <section>
+            <h2>Gerenciar suas preferências</h2>
+            <p>
+                Acesse as <a href="/configuracoes">configurações da conta</a> para controlar a
+                visibilidade da estante e do Book Nook. A versão atual dos
+                <a class="privacy-terms-link" href="/termos">Termos de Uso</a> descreve as condições de publicação desses conteúdos.
+            </p>
+        </section>
 
         <div class="privacy-actions">
             <button type="button" class="privacy-button" id="accept-privacy">Aceitar e continuar</button>
@@ -90,6 +116,9 @@
         const returnPath = requestedReturnPath === '/configuracoes'
             ? '/configuracoes'
             : allowedReturnPaths.includes(requestedReturnPath) ? requestedReturnPath : '/login';
+        document.querySelectorAll('.privacy-terms-link').forEach(link => {
+            link.href = `/termos?retorno=${encodeURIComponent(returnPath)}`;
+        });
 
         if (isReadOnly) {
             document.querySelector('.privacy-actions').hidden = true;

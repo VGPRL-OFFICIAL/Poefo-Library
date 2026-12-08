@@ -632,6 +632,15 @@ input[type="text"] {
     transform: scale(0.95);
 }
 
+@media (min-width: 769px) {
+    .fab_bot {
+        bottom: 30px;
+        right: 30px;
+        width: 54px;
+        height: 54px;
+    }
+}
+
 .nav-bar {
     position: fixed;
     bottom: 0;
@@ -708,7 +717,7 @@ input[type="text"] {
 @media (max-width: 600px) {
     /* Mobile */
     .feed {
-        padding-top: 60px;
+        padding-top: 0;
     }
 
     /* --- TOP BAR MOBILE (Sempre Visível) --- */
@@ -804,12 +813,12 @@ input[type="text"] {
     grid-template-columns: auto minmax(180px, 1fr) auto auto;
     align-items: center;
     gap: 14px;
-    padding: 10px 14px;
-    margin-bottom: 24px;
-    border: 1px solid var(--border);
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.88);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+    padding: 4px 0;
+    margin-bottom: 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
 .main-content > .top-bar-custom .mobile-app-brand {
@@ -829,24 +838,60 @@ input[type="text"] {
     margin: 0;
 }
 
+@media (min-width: 769px) {
+    .main-content > .top-bar-custom {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 16px;
+        padding: 0;
+    }
+
+    .main-content > .top-bar-custom .mobile-app-brand {
+        display: none;
+    }
+
+    .main-content > .top-bar-custom .search-input-wrapper {
+        max-width: 240px;
+    }
+
+    .main-content > .top-bar-custom .game-btn,
+    .main-content > .top-bar-custom .messages-btn {
+        width: 38px;
+        min-width: 38px;
+        height: 38px;
+        padding: 0;
+    }
+}
+
 
 
 @media (max-width: 600px) {
     .main-content > .top-bar-custom {
+        max-width: calc(100vw - 28px);
         grid-template-columns: auto minmax(0, 1fr) auto;
-        gap: 8px;
-        padding: 8px 10px;
-        margin-bottom: 16px;
-        border-radius: 16px;
+        gap: 6px;
+        padding: 4px 0;
+        margin-bottom: 6px;
     }
 
     .main-content > .top-bar-custom .page-header-title {
         display: none;
     }
 
+    .main-content > .top-bar-custom .mobile-app-brand {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .main-content > .top-bar-custom .header-actions {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
     .main-content > .top-bar-custom .search-input-wrapper {
+        grid-column: 1 / -1;
+        grid-row: 2;
         min-width: 0;
-        padding: 7px 10px;
+        padding: 7px 12px;
     }
 
     .main-content > .top-bar-custom .header-actions {
@@ -869,4 +914,11 @@ input[type="text"] {
     .main-content > .top-bar-custom .filter-btn span {
         display: none;
     }
+}
+
+@media (max-width: 380px) {
+    .main-content > .top-bar-custom {
+        max-width: calc(100vw - 20px);
+    }
+}
 

@@ -141,11 +141,70 @@ async function loadUserBookProgress(bookId) {
     }
 }
 
-async function saveUserBookProgress(bookId, page = 1, seconds = 0, totalPages = 0) {
+async function loadAllUserBookProgress() {
+    const progressEntries = {};
+
+    for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index);
+        if (!key || !key.startsWith('reading_progress_')) continue;
+
+        const bookId = key.slice('reading_progress_'.length);
+        try {
+            const progress = JSON.parse(localStorage.getItem(key));
+            if (progress && typeof progress === 'object') {
+                progressEntries[bookId] = progress;
+            }
+        } catch (error) {
+            console.warn(`O progresso local do livro ${bookId} está inválido:`, error);
+        }
+    }
+
+    const userId = getCurrentUserId();
+    if (!userId || !ensureFirebaseProgress()) return progressEntries;
+
+    try {
+        const snapshot = await firebase.database()
+            .ref(`usuarios/${userId}/progresso_leitura`)
+            .once('value');
+        const remoteEntries = snapshot.val() || {};
+
+        Object.entries(remoteEntries).forEach(([bookId, progress]) => {
+            if (!progress || typeof progress !== 'object') return;
+            const localProgress = progressEntries[bookId] || {};
+            progressEntries[bookId] = {
+                ...localProgress,
+                ...progress,
+                ...(!progress.book_data && localProgress.book_data
+                    ? { book_data: localProgress.book_data }
+                    : {})
+            };
+        });
+    } catch (error) {
+        console.warn('Erro ao carregar o histórico de leitura:', error);
+    }
+
+    return progressEntries;
+}
+
+async function saveUserBookProgress(bookId, page = 1, seconds = 0, totalPages = 0, bookData = null) {
     if (!bookId) return;
     const safePage = Math.max(1, Number(page) || 1);
     const safeSeconds = Math.max(0, Number(seconds) || 0);
     const userId = getCurrentUserId();
+    const safeBookData = bookData && typeof bookData === 'object'
+        ? {
+            id: String(bookData.id || bookId),
+            titulo: String(bookData.titulo || ''),
+            autor: String(bookData.autor || ''),
+            link_capa: String(bookData.link_capa || ''),
+            link_acesso: String(bookData.link_acesso || ''),
+            origem: String(bookData.origem || ''),
+            external_url: String(bookData.external_url || ''),
+            openlibrary_key: String(bookData.openlibrary_key || ''),
+            sinopse: String(bookData.sinopse || ''),
+            genero: String(bookData.genero || '')
+        }
+        : null;
 
     if (userId && ensureFirebaseProgress()) {
         try {
@@ -155,6 +214,9 @@ async function saveUserBookProgress(bookId, page = 1, seconds = 0, totalPages = 
                 pagina: safePage,
                 segundos: (Number(current?.segundos) || 0) + safeSeconds,
                 paginas_totais: Math.max(Number(totalPages) || 0, Number(current?.paginas_totais) || 0),
+                ...((safeBookData || current?.book_data)
+                    ? { book_data: safeBookData || current.book_data }
+                    : {}),
                 atualizado_em: firebase.database.ServerValue.TIMESTAMP
             }));
             return;
@@ -174,6 +236,9 @@ async function saveUserBookProgress(bookId, page = 1, seconds = 0, totalPages = 
         pagina: safePage,
         segundos: (Number(stored.segundos) || 0) + safeSeconds,
         paginas_totais: Math.max(Number(totalPages) || 0, Number(stored.paginas_totais) || 0),
+        ...((safeBookData || stored.book_data)
+            ? { book_data: safeBookData || stored.book_data }
+            : {}),
         atualizado_em: Date.now()
     }));
 }

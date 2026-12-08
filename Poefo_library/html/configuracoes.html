@@ -65,9 +65,29 @@
             <div class="settings-section-icon" aria-hidden="true"><i class="fas fa-user-lock"></i></div>
             <div class="settings-section-content">
                 <h2 id="privacy-heading">Privacidade</h2>
-                <p>Consulte quais dados são utilizados e como funcionam as permissões opcionais.</p>
+                <p>Escolha o que outras pessoas podem ver no seu perfil. Por padrão, sua estante e seu Book Nook são públicos.</p>
+                <div class="settings-privacy-options">
+                    <label class="settings-privacy-option" for="private-shelf-setting">
+                        <span>
+                            <strong>Tornar minha estante privada</strong>
+                            <small>Oculta os livros da estante para outras pessoas. Você continua podendo vê-la.</small>
+                        </span>
+                        <input id="private-shelf-setting" type="checkbox">
+                    </label>
+                    <label class="settings-privacy-option" for="public-book-nook-setting">
+                        <span>
+                            <strong>Mostrar meu Book Nook no perfil</strong>
+                            <small>Permite que outras pessoas vejam o estado salvo do seu Book Nook.</small>
+                        </span>
+                        <input id="public-book-nook-setting" type="checkbox">
+                    </label>
+                </div>
+                <p class="settings-privacy-status" id="privacy-settings-status" role="status" aria-live="polite"></p>
                 <a class="settings-action" href="/privacidade?modo=leitura&retorno=%2Fconfiguracoes">
                     Ler Política de Privacidade <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                </a>
+                <a class="settings-action" href="/termos?retorno=%2Fconfiguracoes">
+                    Ler Termos de Uso <i class="fas fa-arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         </section>
@@ -83,6 +103,14 @@
         const settingsLoading = document.getElementById('settings-loading');
         const themeDescription = document.getElementById('theme-description');
         const themeToggle = document.getElementById('theme-toggle');
+        const privateShelfSetting = document.getElementById('private-shelf-setting');
+        const publicBookNookSetting = document.getElementById('public-book-nook-setting');
+        const privacySettingsStatus = document.getElementById('privacy-settings-status');
+        let privacyProfileId = null;
+        const savedPrivacySettings = {
+            estantePrivada: false,
+            bookNookPublico: true
+        };
 
         function updateThemeDescription() {
             themeDescription.textContent = PoefoTheme.getTheme() === 'dark' ? 'Tema escuro' : 'Tema claro';
@@ -106,6 +134,12 @@
                     window.location.replace('/login');
                     return;
                 }
+                privacyProfileId = profile.id;
+                const profilePrivacy = profile.data.configuracoesPrivacidade || {};
+                savedPrivacySettings.estantePrivada = profilePrivacy.estantePrivada === true;
+                savedPrivacySettings.bookNookPublico = profilePrivacy.bookNookPublico !== false;
+                privateShelfSetting.checked = savedPrivacySettings.estantePrivada;
+                publicBookNookSetting.checked = savedPrivacySettings.bookNookPublico;
                 settingsLoading.hidden = true;
                 settingsContent.hidden = false;
             } catch (error) {
@@ -113,6 +147,30 @@
                 settingsLoading.textContent = `Não foi possível verificar sua conta: ${error.message}`;
             }
         });
+
+        async function savePrivacySetting(input, key) {
+            const previousValue = savedPrivacySettings[key];
+            const nextValue = input.checked;
+            input.disabled = true;
+            privacySettingsStatus.textContent = 'Salvando suas preferências...';
+
+            try {
+                await firebase.database()
+                    .ref(`usuarios/${privacyProfileId}/configuracoesPrivacidade/${key}`)
+                    .set(nextValue);
+                savedPrivacySettings[key] = nextValue;
+                privacySettingsStatus.textContent = 'Preferência salva.';
+            } catch (error) {
+                input.checked = previousValue;
+                privacySettingsStatus.textContent = 'Não foi possível salvar. Tente novamente.';
+                console.error('Não foi possível salvar a preferência de privacidade:', error);
+            } finally {
+                input.disabled = false;
+            }
+        }
+
+        privateShelfSetting.addEventListener('change', () => savePrivacySetting(privateShelfSetting, 'estantePrivada'));
+        publicBookNookSetting.addEventListener('change', () => savePrivacySetting(publicBookNookSetting, 'bookNookPublico'));
     </script>
 </body>
 </html>
